@@ -26,8 +26,11 @@ def check(c):
         return c, None, None, str(e)[:60]
     soup = BeautifulSoup(html or "", "lxml")
     posts = soup.select("div.tgme_widget_message[data-post]")
-    bad = [p for p in posts if "text_not_supported_wrap" in (p.get("class") or [])
-           or p.select_one(".message_media_not_supported")]
+    # o'qib bo'lmaydigan: matn bloki ham, rasm/video/hujjat ham yo'q, faqat "Please open Telegram" yozuvi
+    bad = [p for p in posts if not p.select_one(".tgme_widget_message_text")
+           and not p.select_one(".tgme_widget_message_photo_wrap, .tgme_widget_message_video_player, "
+                                ".tgme_widget_message_document, .tgme_widget_message_poll, .tgme_widget_message_sticker")
+           and "open telegram" in p.get_text(" ", strip=True).lower()]
     return c, len(posts), len(bad), ""
 
 
