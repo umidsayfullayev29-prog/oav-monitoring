@@ -73,11 +73,67 @@ def load_json(p: Path, default):
         return default
 
 
-# Orqaga (1-noyabrdan): yangi formatdagi postlar ro'yxati (tools/tg_yangi_skan.py), har tekshiruvda ~300 tadan
+# Orqaga (1-noyabrdan): yangi formatdagi postlar ro'yxati (tools/tg_yangi_skan.py), har tekshiruvda ~300 tadan.
+# _v2: 30.11 dagi birinchi o'qish matnni ololmagan (eski Telethon "rich message"ni tanimagan) — qaytadan.
 ORQAGA_Q = DATA / "tg_yangi_queue.json"
-ORQAGA_DONE = DATA / "tg_yangi_done.txt"
+ORQAGA_DONE = DATA / "tg_yangi_done_v2.txt"
 ORQAGA_OUT = DATA / "bf" / "tg_yangi.jsonl"
 ORQAGA_PER_RUN = 300
+
+
+def rich_text(rm):
+    """Telegram'ning yangi formatdagi ("rich message") posti: bloklardan (sarlavha, xatboshi, ro'yxat, rasm izohi)
+    oddiy matn va havolalar. Har bir blok — alohida qator; birinchi qator odatda sarlavha."""
+    lines, links = [], []
+
+    def walk(x, out):
+        if isinstance(x, dict):
+            t = x.get("_", "")
+            if t == "TextPlain":
+                if isinstance(x.get("text"), str):
+                    out.append(x["text"])
+                return
+            if t == "TextUrl" and x.get("url"):
+                links.append(x["url"])
+            for k, v in x.items():
+                if k not in ("_", "photos", "documents"):
+                    walk(v, out)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, out)
+
+    for b in (getattr(rm, "blocks", None) or []):
+        out = []
+        walk(b.to_dict() if hasattr(b, "to_dict") else b, out)
+        line = re.sub(r"[ \t]+", " ", "".join(out)).strip()
+        if line:
+            lines.append(line)
+    return "\n".join(lines), links
+
+
+def msg_text(cl, peer, msg):
+    """Xabar matni va havolalari: oddiy matn yoki (bo'sh bo'lsa) yangi formatdagi bloklar."""
+    from telethon.tl.types import MessageEntityTextUrl, MessageMediaWebPage
+    text = msg.message or ""
+    links = [e.url for e in (msg.entities or []) if isinstance(e, MessageEntityTextUrl)]
+    rm = getattr(msg, "rich_message", None)
+    if not text and rm is not None:
+        if getattr(rm, "part", False):      # qisman yuborilgan — to'liq nusxasini so'raymiz
+            try:
+                from telethon.tl.functions.messages import GetRichMessageRequest
+                res = cl(GetRichMessageRequest(peer=peer, id=msg.id))    # messages.Messages
+                for m in getattr(res, "messages", None) or []:
+                    full = getattr(m, "rich_message", None)
+                    if getattr(m, "id", None) == msg.id and getattr(full, "blocks", None):
+                        rm = full
+            except Exception as e:  # noqa — qismi bilan qanoatlanamiz
+                log.info("Rich message to'liq olinmadi (%s/%s): %s", getattr(peer, "channel_id", peer), msg.id, e)
+        text, more = rich_text(rm)
+        links += more
+    links += re.findall(r"https?://\S+", text)
+    if isinstance(msg.media, MessageMediaWebPage) and getattr(msg.media.webpage, "url", None):
+        links.append(msg.media.webpage.url)
+    return text, links
 
 
 def title_key(title: str) -> str:
@@ -547,11 +603,7 @@ class Run:
                     if not msg:       # o'chirilgan post
                         self.mark_checked(f"https://t.me/{c}/{i}")
                         continue
-                    text = msg.message or ""
-                    links = [e.url for e in (msg.entities or []) if isinstance(e, MessageEntityTextUrl)]
-                    links += re.findall(r"https?://\S+", text)
-                    if isinstance(msg.media, MessageMediaWebPage) and getattr(msg.media.webpage, "url", None):
-                        links.append(msg.media.webpage.url)
+                    text, links = msg_text(cl, peer, msg)
                     p = {"post": f"{c}/{msg.id}", "text": text, "links": links, "img": None, "date": msg.date}
                     got += 1
                     empty += not text
@@ -661,7 +713,7 @@ class Run:
                 recs = []
                 for i, msg in zip(part, msgs):
                     cnt["read"] += 1
-                    text = (msg.message or "") if msg else ""
+                    text, links = msg_text(cl, peer, msg) if msg else ("", [])
                     if not text:
                         cnt["empty"] += 1
                         continue
@@ -669,10 +721,6 @@ class Run:
                     m = self.kw.match(text, title=first, trusted=True, local=True)
                     if not m:
                         continue
-                    links = [e.url for e in (msg.entities or []) if isinstance(e, MessageEntityTextUrl)]
-                    links += re.findall(r"https?://\S+", text)
-                    if isinstance(msg.media, MessageMediaWebPage) and getattr(msg.media.webpage, "url", None):
-                        links.append(msg.media.webpage.url)
                     url = f"https://t.me/{c}/{i}"
                     recs.append({
                         "k": h(web.norm_url(url)), "tk": title_key(first), "url": url, "title": first[:150],

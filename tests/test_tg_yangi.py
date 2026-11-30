@@ -227,3 +227,52 @@ def test_floodwait_pauses_api_without_alarm(monkeypatch):
     r2.meta = r.meta
     r2.tg_fill_unsupported(set(), out)          # kutish vaqtida API'ga umuman murojaat yo'q
     assert calls == ["darakchi"]
+
+
+def _rich_msg(msg_id, part=False):
+    from telethon.tl import types as T
+    rm = T.RichMessage(blocks=[
+        T.PageBlockTitle(text=T.TextPlain("Ишсизлик даражаси 4,9 фоизга тушди")),
+        T.PageBlockParagraph(text=T.TextConcat([
+            T.TextPlain("Миллий статистика қўмитаси "),
+            T.TextBold(T.TextPlain("маълумотларига кўра")),
+            T.TextPlain(", 2026 йил 9 ойида ... "),
+            T.TextUrl(T.TextPlain("батафсил"), url="https://darakchi.uz/uz/123456", webpage_id=0)])),
+        T.PageBlockPhoto(photo_id=1, caption=T.PageCaption(text=T.TextPlain("Сурат: архив"),
+                                                           credit=T.TextEmpty())),
+    ], photos=[], documents=[], part=part)
+    return types.SimpleNamespace(id=msg_id, date=dt.datetime(2026, 11, 30, 6, 9, tzinfo=dt.timezone.utc),
+                                 message="", entities=None, media=None, rich_message=rm)
+
+
+def test_rich_text_blocks():
+    text, links = main.rich_text(_rich_msg(1).rich_message)
+    assert text.split("\n")[0] == "Ишсизлик даражаси 4,9 фоизга тушди"
+    assert "Миллий статистика қўмитаси маълумотларига кўра, 2026 йил 9 ойида ... батафсил" in text
+    assert "Сурат: архив" in text and links == ["https://darakchi.uz/uz/123456"]
+
+
+def test_rich_message_found_via_api(monkeypatch):
+    monkeypatch.setenv("TG_SESSION_MONITOR", "x")
+    monkeypatch.setenv("TG_API_ID", "1")
+    monkeypatch.setenv("TG_API_HASH", "h")
+
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        def connect(self): pass
+        def is_user_authorized(self): return True
+        def get_input_entity(self, c):
+            from telethon.tl.types import InputPeerChannel
+            return InputPeerChannel(1, 2)
+        def get_messages(self, chan, ids): return [_rich_msg(i) for i in ids]
+        def disconnect(self): pass
+
+    import telethon.sync
+    import telethon.sessions
+    monkeypatch.setattr(telethon.sync, "TelegramClient", FakeClient)
+    monkeypatch.setattr(telethon.sessions, "StringSession", lambda s: s)
+    monkeypatch.setattr(main.Run, "tg_outlet", lambda self, c: "darakchi.uz")
+    r, out = _run(), []
+    r.tg_fill_unsupported(set(), out)
+    assert len(out) == 2 and out[0]["title"] == "Ишсизлик даражаси 4,9 фоизга тушди"
+    assert "https://darakchi.uz/uz/123456" in out[0]["links"]
