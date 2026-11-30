@@ -22,6 +22,10 @@ jobs:
         run: python tools/peek_tg.py "${MODE#peek:}"
         env:
           MODE: ${{ inputs.mode }}
+      - if: ${{ startsWith(inputs.mode, 'html:') }}
+        run: python tools/peek_html.py ${MODE#html:}
+        env:
+          MODE: ${{ inputs.mode }}
       - if: ${{ startsWith(inputs.mode, 'art:') }}
         run: PYTHONPATH=. python tools/peek_art.py "${MODE#art:}"
         env:
