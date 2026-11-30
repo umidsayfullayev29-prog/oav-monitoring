@@ -84,6 +84,19 @@ class Matcher:
             best = d if best is None else min(best, d)
         return best
 
+    @staticmethod
+    def _sentence(t, s, e, w):
+        """Ibora turgan gapning chegaralari (har tomonga ko'pi bilan w belgi)."""
+        a = max(0, s - w)
+        cut = max(t.rfind(". ", a, s), t.rfind("! ", a, s), t.rfind("? ", a, s), t.rfind("\n", a, s))
+        if cut >= 0:
+            a = cut + 1
+        b = min(len(t), e + w)
+        stop = [x for x in (t.find(". ", e, b), t.find("! ", e, b), t.find("? ", e, b), t.find("\n", e, b)) if x >= 0]
+        if stop:
+            b = min(stop)
+        return a, b
+
     def _foreign_near_sentence(self, t, s, e):
         """Faqat shu gap ichida, iboraga yopishgan holda (oldida 30, ortida 22 belgi)."""
         a = max(0, s - 30)
@@ -135,6 +148,14 @@ class Matcher:
                     s, e = m.start(), m.end()
                     if self._foreign_near(t, s, e):
                         continue  # "... Kazakhstan statistics agency" kabi
+                    if title_foreign:
+                        # Sarlavha boshqa davlat haqida: O'zbekiston nomi shu gapning o'zida bo'lishi shart
+                        # (sahifadagi "Read more: Uzbek airline..." kabi begona havolalar hisobga olinmaydi)
+                        a, b = self._sentence(t, s, e, 120)
+                        if self.has_marker(t[a:b]) and not self._foreign_near(t, s, e, 120, 120):
+                            found = ("aniq", m)
+                            break
+                        continue
                     near = self.has_marker(t[max(0, s - 120): e + 120])
                     if near and not self._foreign_near(t, s, e, 120, 120):
                         found = ("aniq", m)

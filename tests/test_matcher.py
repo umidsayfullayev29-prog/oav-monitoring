@@ -72,3 +72,14 @@ def test_foreign_agency_france_uk_rejected():
     # o'zimizniki qoladi
     uz = "Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, 2026 yilda YAIM 7,7 foizga o‘sdi."
     assert m.match(uz, title="YAIM 7,7 foizga o‘sdi", trusted=True) is not None
+
+
+def test_foreign_title_census_needs_uzbekistan_in_sentence():
+    """30.11: kabar.kg — Qirg'iziston haqidagi maqola, pastdagi "Uzbek airline" havolasi hisobga olinmaydi."""
+    title = "Number of livestock in exceeds 9M in Kyrgyzstan"
+    txt = ("As of 2026 there are 2,118,463 head of cattle. The agricultural census was conducted this year between "
+           "March 20 and April 10. Read more Business news Uzbek airline launches charter flights from Bishkek")
+    assert M.match(txt, title=title, trusted=True) is None
+    # sarlavha boshqa davlat haqida, lekin gapning o'zida O'zbekiston bor — qoladi
+    txt2 = "Uzbekistan's agricultural census was completed in April, officials said."
+    assert M.match(txt2, title="Kyrgyzstan and Uzbekistan farmers compared", trusted=True) is not None
