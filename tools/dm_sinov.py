@@ -21,7 +21,7 @@ if "gemini" in (sys.argv[1] if len(sys.argv) > 1 else ""):
                ai_reason="Postda Namangan viloyatida chorvachilik rivoji haqida so'z boradi (SINOV matni).",
                snippet="", date="2026-11-28T23:18:34+05:00")
     why = problem_reason(rec)
-    msg = "🧪 <b>SINOV — soxta xabar (Gemini)</b>\n⚠️ <i>" + why + "</i>\n" + format_message(rec)
+    msg = "🧪 <b>SINOV — soxta xabar (Gemini)</b>\n⚠️ <i>" + html.escape(why) + "</i>\n" + format_message(rec)
     print(msg)
     ok = tg.send(msg, preview=False)
     print("Lichkaga yuborildi:", bool(ok))
@@ -37,7 +37,7 @@ if not m or m[0] != "shubhali":
 rec = dict(url="https://example.uz/sinov-shubhali-xabar", title=title, source="example.uz", keyword=m[1],
            kind=m[0], snippet=snippet(text, m[2], m[3]), layer="sayt", date="2026-11-30T09:45:00+05:00")
 why = problem_reason(rec)
-msg = "🧪 <b>SINOV — soxta xabar</b>\n⚠️ <i>" + why + "</i>\n" + format_message(rec)
+msg = "🧪 <b>SINOV — soxta xabar</b>\n⚠️ <i>" + html.escape(why) + "</i>\n" + format_message(rec)
 print(msg)
 ok = tg.send(msg, preview=False)
 print("Lichkaga yuborildi:", bool(ok))
