@@ -43,6 +43,10 @@ jobs:
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           ARCHIVE_CHAT: '@statistikaoav'
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # yangi formatdagi Telegram postlari uchun (alohida sessiya — gazetaniki emas)
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_SESSION_MONITOR: ${{ secrets.TG_SESSION_MONITOR }}
         run: python -m monitor.main
 
       - name: Holatni saqlash

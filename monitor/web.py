@@ -379,6 +379,11 @@ def parse_tg(html: str):
         if ph:
             mm = re.search(r"url\(['\"]?([^'\")]+)", ph["style"])
             img = mm.group(1) if mm else None
+        # Telegram'ning yangi formatlari veb-sahifada ko'rsatilmaydi ("Please open Telegram to view this post"):
+        # matn ham, rasm/video ham yo'q — bunday postlar alohida (Telegram API orqali) o'qiladi
+        unsupported = not tx and not img and not m.select_one(
+            ".tgme_widget_message_video_player, .tgme_widget_message_document, .tgme_widget_message_poll") \
+            and "open telegram" in m.get_text(" ", strip=True).lower()
         out.append({"post": m["data-post"], "text": text, "links": links, "img": img,
-                    "date": parse_date(t["datetime"]) if t else None})
+                    "date": parse_date(t["datetime"]) if t else None, "unsupported": unsupported})
     return out

@@ -448,6 +448,110 @@ class Run:
             if web.same_site(loc, domain) and web.looks_like_article(loc):
                 cands.setdefault(web.norm_url(loc), {"url": loc, "title": title, "date": lm})
 
+    def _tg_handle(self, c, p, ai_chans, out, s):
+        """Bitta Telegram posti: kalit so'zlar, topilsa — natijaga; topilmasa va Gemini kanali bo'lsa — navbatga."""
+        url = f"https://t.me/{p['post']}"
+        if self.is_checked(url):
+            return
+        self.mark_checked(url)
+        s["checked"] += 1
+        first = tg_title(p["text"])
+        m = self.kw.match(p["text"], title=first, trusted=True, local=True) if p["text"] else None
+        if not m and c in ai_chans and ai.available():
+            self.ai_queue.append({"c": c, "url": url, "text": p["text"], "img": p.get("img"),
+                                  "date": p["date"].isoformat() if p["date"] else None,
+                                  "links": p.get("links") or []})
+        if m:
+            rec = dict(url=url, title=first[:150], source=f"t.me/{c}", keyword=m[1], kind=m[0],
+                       snip=snippet(p["text"], m[2], m[3]), date=p["date"], layer="Telegram",
+                       nums=ver.numbers(p["text"][:1500]), links=p.get("links") or [],
+                       outlet=self.tg_outlet(c))
+            if BF_SINCE:
+                self.add_found(**rec)      # qayta ko'rishda darhol yoziladi
+            else:
+                out.append(rec)
+
+    def tg_fill_unsupported(self, ai_chans, out):
+        """Veb-sahifada ko'rinmaydigan (yangi formatdagi) postlar — Telegram API (userbot) orqali o'qiladi.
+        Faqat ochiq kanallar va faqat o'qish; alohida sessiya (TG_SESSION_MONITOR) — gazeta sessiyasi emas."""
+        pend = {c: sorted(set(ids)) for c, ids in self.tg_unsupported.items() if ids}
+        total = sum(len(v) for v in pend.values())
+        day = NOW.strftime("%Y-%m-%d")
+        st = self.meta.get("tg_yangi") or {}
+        if st.get("day") != day:
+            st = {"day": day, "oqildi": 0, "miss": []}
+        self.meta["tg_yangi"] = st
+        miss = set(st.get("miss") or [])
+        if not total:
+            return
+        s = self.st("telegram-api")
+        s["feeds"] = total
+        sess, api_id, api_hash = (os.environ.get(k) for k in ("TG_SESSION_MONITOR", "TG_API_ID", "TG_API_HASH"))
+        if BF_SINCE or not (sess and api_id and api_hash):
+            st["miss"] = sorted(miss | {f"{c}/{i}" for c, ids in pend.items() for i in ids})[-3000:]
+            log.info("Yangi formatdagi %d ta post o'qilmadi (TG_SESSION_MONITOR yo'q)", total)
+            return
+        try:
+            from telethon.sync import TelegramClient
+            from telethon.sessions import StringSession
+            from telethon.errors import FloodWaitError
+            from telethon.tl.types import MessageEntityTextUrl, MessageMediaWebPage
+        except ImportError:
+            self.errors["telegram-api"] = "telethon o'rnatilmagan"
+            st["miss"] = sorted(miss | {f"{c}/{i}" for c, ids in pend.items() for i in ids})[-3000:]
+            return
+        logging.getLogger("telethon").setLevel(logging.WARNING)
+        got, done, cl = 0, set(), None
+        try:
+            # noto'g'ri satr (ValueError) ham shu yerda ushlanadi — tekshiruvning qolgan qismi to'xtamaydi
+            cl = TelegramClient(StringSession(sess.strip()), int(api_id), api_hash, receive_updates=False)
+            cl.connect()
+            if not cl.is_user_authorized():
+                raise RuntimeError("TG_SESSION_MONITOR yaroqsiz (akkauntdan chiqilgan?)")
+            for c, ids in list(pend.items())[:80]:
+                try:
+                    msgs = cl.get_messages(c, ids=ids[:50])
+                except FloodWaitError as e:
+                    self.errors["telegram-api"] = f"FloodWait {e.seconds} s — keyingi tekshiruvda davom etadi"
+                    break
+                except Exception as e:  # noqa — bitta kanal xatosi qolganlarini to'xtatmasin
+                    s["err"] += 1
+                    self.errors[f"telegram-api/{c}"] = repr(e)[:120]
+                    continue
+                for i, msg in zip(ids[:50], msgs):
+                    done.add(f"{c}/{i}")
+                    if not msg:       # o'chirilgan post
+                        self.mark_checked(f"https://t.me/{c}/{i}")
+                        continue
+                    text = msg.message or ""
+                    links = [e.url for e in (msg.entities or []) if isinstance(e, MessageEntityTextUrl)]
+                    links += re.findall(r"https?://\S+", text)
+                    if isinstance(msg.media, MessageMediaWebPage) and getattr(msg.media.webpage, "url", None):
+                        links.append(msg.media.webpage.url)
+                    p = {"post": f"{c}/{msg.id}", "text": text, "links": links, "img": None, "date": msg.date}
+                    got += 1
+                    if text:
+                        self._tg_handle(c, p, ai_chans, out, s)
+                    else:
+                        self.mark_checked(f"https://t.me/{p['post']}")
+        except Exception as e:  # noqa
+            self.errors["telegram-api"] = repr(e)[:150]
+        finally:
+            err = self.errors.get("telegram-api")
+            if err and st.get("warned") != day:   # sessiya/cheklov xatosi — kuniga bir marta egasiga
+                tg = Telegram(os.environ.get("TG_BOT_TOKEN"), os.environ.get("TG_CHAT_ID"))
+                if tg.send("⚠️ Yangi formatdagi Telegram postlarini o'qib bo'lmadi: " + html.escape(err), preview=False):
+                    st["warned"] = day
+            try:
+                if cl is not None:
+                    cl.disconnect()
+            except Exception:  # noqa
+                pass
+        st["oqildi"] = st.get("oqildi", 0) + got
+        rest = {f"{c}/{i}" for c, ids in pend.items() for i in ids} - done
+        st["miss"] = sorted((miss - done) | rest)[-3000:]
+        log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d", total, got)
+
     def telegram_layer(self):
         """Ochiq Telegram kanallari (t.me/s/<kanal> — login shart emas)."""
         norm_c = lambda lst: [c.strip().lstrip("@").lower() for c in (lst or [])]
@@ -468,6 +572,7 @@ class Run:
             chans = [c for j, c in enumerate(chans) if j % n == i]
         ai_chans = set(norm_c(self.src.get("telegram_channels_ai")))
         self.ai_queue = []
+        self.tg_unsupported = {}
         s = self.st("telegram")
         s["feeds"] = len(chans)
         out = []
@@ -514,28 +619,16 @@ class Run:
                 self.meta["tg_links"][c] = dict(sorted(lk.items(), key=lambda x: -x[1])[:30])
             s["links"] += len(posts)
             for p in posts:
-                if not (p["text"] or (c in ai_chans and p.get("img"))) or (p["date"] and (NOW - p["date"]).total_seconds() > win):
+                if p["date"] and (NOW - p["date"]).total_seconds() > win:
                     continue  # Telegram'da faqat oxirgi 36 soat (qayta ko'rishda — boshlang'ich sanadan)
-                url = f"https://t.me/{p['post']}"
-                if self.is_checked(url):
+                if p.get("unsupported"):
+                    if not self.is_checked(f"https://t.me/{p['post']}"):
+                        self.tg_unsupported.setdefault(c, []).append(int(p["post"].rsplit("/", 1)[1]))
                     continue
-                self.mark_checked(url)
-                s["checked"] += 1
-                first = tg_title(p["text"])
-                m = self.kw.match(p["text"], title=first, trusted=True, local=True) if p["text"] else None
-                if not m and c in ai_chans and ai.available():
-                    self.ai_queue.append({"c": c, "url": url, "text": p["text"], "img": p.get("img"),
-                                          "date": p["date"].isoformat() if p["date"] else None,
-                                          "links": p.get("links") or []})
-                if m:
-                    rec = dict(url=url, title=first[:150], source=f"t.me/{c}", keyword=m[1], kind=m[0],
-                               snip=snippet(p["text"], m[2], m[3]), date=p["date"], layer="Telegram",
-                               nums=ver.numbers(p["text"][:1500]), links=p.get("links") or [],
-                               outlet=self.tg_outlet(c))
-                    if BF_SINCE:
-                        self.add_found(**rec)      # qayta ko'rishda darhol yoziladi
-                    else:
-                        out.append(rec)
+                if not (p["text"] or (c in ai_chans and p.get("img"))):
+                    continue
+                self._tg_handle(c, p, ai_chans, out, s)
+        self.tg_fill_unsupported(ai_chans, out)
         if BF_SINCE:
             self.ai_process(budget=3600, limit=10000)
         kept = sum(1 for c in filtered if (subs.get(c) or 0) >= min_subs)
@@ -1038,6 +1131,11 @@ class Run:
                 gap, ga, gb = b - a, a, b
         hm = lambda t: dt.datetime.fromtimestamp(t, TZ).strftime("%H:%M")  # noqa: E731
         out = [f"Bugungi tekshiruvlar: <b>{len(today)}</b> ta"]
+        ty = self.meta.get("tg_yangi") or {}
+        if ty.get("day") == NOW.strftime("%Y-%m-%d") and (ty.get("oqildi") or ty.get("miss")):
+            nm = len(ty.get("miss") or [])
+            out.append(f"Yangi formatdagi Telegram postlari: o'qildi {ty.get('oqildi', 0)}, "
+                       f"o'qilmadi {nm}{' ⚠️' if nm else ''}")
         if gap > 90 * 60:
             out.append(f"⚠️ Eng uzoq tanaffus: <b>{gap // 3600} soat {gap % 3600 // 60} daq</b> ({hm(ga)}–{hm(gb)})")
         else:
