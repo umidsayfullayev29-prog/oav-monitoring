@@ -22,6 +22,8 @@ jobs:
         run: python tools/peek_tg.py "${MODE#peek:}"
         env:
           MODE: ${{ inputs.mode }}
+      - if: ${{ inputs.mode == 'tg-yangi-format' }}
+        run: python tools/tg_unsupported.py
       - if: ${{ startsWith(inputs.mode, 'html:') }}
         run: python tools/peek_html.py ${MODE#html:}
         env:
