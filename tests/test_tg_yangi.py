@@ -104,3 +104,68 @@ def test_broken_session_string_does_not_crash(monkeypatch):
     r, out = _run(), []
     r.tg_fill_unsupported(set(), out)          # haqiqiy telethon: ValueError ushlanadi
     assert "telegram-api" in r.errors and len(r.meta["tg_yangi"]["miss"]) == 2
+
+
+def test_orqaga_reads_queue_and_writes_bf(monkeypatch, tmp_path):
+    import json as _json
+    monkeypatch.setenv("TG_SESSION_MONITOR", "x")
+    monkeypatch.setenv("TG_API_ID", "1")
+    monkeypatch.setenv("TG_API_HASH", "h")
+    q = tmp_path / "q.json"
+    q.write_text(_json.dumps({"ids": {"darakchi": [[146100, "2026-11-12T10:00:00+05:00"],
+                                                    [146101, "2026-11-12T11:00:00+05:00"]]}}), "utf-8")
+    monkeypatch.setattr(main, "ORQAGA_Q", q)
+    monkeypatch.setattr(main, "ORQAGA_DONE", tmp_path / "done.txt")
+    monkeypatch.setattr(main, "ORQAGA_OUT", tmp_path / "bf" / "tg_yangi.jsonl")
+    d = dt.datetime(2026, 11, 12, 5, 0, tzinfo=dt.timezone.utc)
+    msgs = {146100: types.SimpleNamespace(id=146100, date=d, entities=None, media=None,
+                                          message="Ишсизлик даражаси пасайди\\nМиллий статистика қўмитаси маълумотларига кўра ..."),
+            146101: types.SimpleNamespace(id=146101, date=d, entities=None, media=None, message="Ob-havo: ertaga yomg'ir")}
+
+    class FakeClient:
+        def __init__(self, *a, **k): pass
+        def connect(self): pass
+        def is_user_authorized(self): return True
+        def get_messages(self, chan, ids): return [msgs.get(i) for i in ids]
+        def disconnect(self): pass
+
+    import telethon.sync
+    import telethon.sessions
+    monkeypatch.setattr(telethon.sync, "TelegramClient", FakeClient)
+    monkeypatch.setattr(telethon.sessions, "StringSession", lambda s: s)
+    monkeypatch.setattr(main.Run, "tg_outlet", lambda self, c: "darakchi.uz")
+    r, out = _run(), []
+    r.tg_unsupported = {}
+    r.tg_fill_unsupported(set(), out)
+    assert out == []                                            # orqaga topilmalari kanal oqimiga tushmaydi
+    lines = (tmp_path / "bf" / "tg_yangi.jsonl").read_text("utf-8").splitlines()
+    assert len(lines) == 1 and _json.loads(lines[0])["url"] == "https://t.me/darakchi/146100"
+    assert (tmp_path / "done.txt").read_text().split() == ["darakchi/146100", "darakchi/146101"]
+    # ikkinchi marta — hech narsa qolmagan
+    assert r._orqaga_pending() == {}
+
+
+def test_real_telethon_client_in_worker_thread(monkeypatch):
+    """30.11 xatosi: Telegram qatlami ThreadPoolExecutor ichida — haqiqiy Telethon mijozi yaratilishi kerak."""
+    from concurrent.futures import ThreadPoolExecutor
+    from telethon.sessions import StringSession
+    from telethon.crypto import AuthKey
+    ss = StringSession()
+    ss.set_dc(2, "149.154.167.51", 443)
+    ss.auth_key = AuthKey(b"\0" * 256)          # soxta, lekin to'g'ri formatdagi sessiya satri
+    monkeypatch.setenv("TG_SESSION_MONITOR", ss.save())
+    monkeypatch.setenv("TG_API_ID", "1")
+    monkeypatch.setenv("TG_API_HASH", "h")
+    import telethon.network.mtprotosender as mps
+    seen = {}
+
+    async def no_network(self, *a, **k):     # tarmoqqa chiqmaymiz: Telethon'ning sinxron o'rami (loop) ishlaydi
+        seen["ok"] = True
+        raise ConnectionError("sinov: tarmoq yo'q")
+
+    monkeypatch.setattr(mps.MTProtoSender, "connect", no_network)
+    r, out = _run(), []
+    with ThreadPoolExecutor(1) as ex:
+        ex.submit(r.tg_fill_unsupported, set(), out).result()
+    assert seen.get("ok"), r.errors
+    assert "event loop" not in r.errors.get("telegram-api", "")

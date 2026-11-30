@@ -73,6 +73,13 @@ def load_json(p: Path, default):
         return default
 
 
+# Orqaga (1-noyabrdan): yangi formatdagi postlar ro'yxati (tools/tg_yangi_skan.py), har tekshiruvda ~300 tadan
+ORQAGA_Q = DATA / "tg_yangi_queue.json"
+ORQAGA_DONE = DATA / "tg_yangi_done.txt"
+ORQAGA_OUT = DATA / "bf" / "tg_yangi.jsonl"
+ORQAGA_PER_RUN = 300
+
+
 def title_key(title: str) -> str:
     t = norm(re.sub(r"\s+[-–—|]\s+[^-–—|]{2,60}$", "", title or ""))  # " - Manba" qismini olib tashlash
     t = re.sub(r"[^\w\s]", "", t)
@@ -482,7 +489,8 @@ class Run:
             st = {"day": day, "oqildi": 0, "miss": []}
         self.meta["tg_yangi"] = st
         miss = set(st.get("miss") or [])
-        if not total:
+        orq = self._orqaga_pending()
+        if not total and not orq:
             return
         s = self.st("telegram-api")
         s["feeds"] = total
@@ -502,9 +510,15 @@ class Run:
             return
         logging.getLogger("telethon").setLevel(logging.WARNING)
         got, done, cl = 0, set(), None
+        # Telegram qatlami parallel oqimda (ThreadPoolExecutor) ishlaydi — Telethon'ga shu oqimning o'z
+        # event loop'i kerak ("There is no current event loop in thread ..." xatosi, 30.11)
+        import asyncio
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
         try:
             # noto'g'ri satr (ValueError) ham shu yerda ushlanadi — tekshiruvning qolgan qismi to'xtamaydi
-            cl = TelegramClient(StringSession(sess.strip()), int(api_id), api_hash, receive_updates=False)
+            cl = TelegramClient(StringSession(sess.strip()), int(api_id), api_hash, receive_updates=False,
+                                flood_sleep_threshold=10)
             cl.connect()
             if not cl.is_user_authorized():
                 raise RuntimeError("TG_SESSION_MONITOR yaroqsiz (akkauntdan chiqilgan?)")
@@ -534,6 +548,8 @@ class Run:
                         self._tg_handle(c, p, ai_chans, out, s)
                     else:
                         self.mark_checked(f"https://t.me/{p['post']}")
+            # jonli postlardan keyin — orqaga ro'yxatidan navbatdagi qism
+            self._orqaga_fetch(cl, orq, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage)
         except Exception as e:  # noqa
             self.errors["telegram-api"] = repr(e)[:150]
         finally:
@@ -547,10 +563,83 @@ class Run:
                     cl.disconnect()
             except Exception:  # noqa
                 pass
+            try:
+                loop.close()
+            except Exception:  # noqa
+                pass
+            asyncio.set_event_loop(None)
         st["oqildi"] = st.get("oqildi", 0) + got
         rest = {f"{c}/{i}" for c, ids in pend.items() for i in ids} - done
         st["miss"] = sorted((miss - done) | rest)[-3000:]
         log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d", total, got)
+
+    def _orqaga_pending(self):
+        """Orqaga ro'yxatidan hali o'qilmagan ~300 ta post: {kanal: [id, ...]}."""
+        if BF_SINCE or not ORQAGA_Q.exists():
+            return {}
+        try:
+            q = json.loads(ORQAGA_Q.read_text("utf-8"))
+        except (json.JSONDecodeError, OSError):
+            return {}
+        done = set(ORQAGA_DONE.read_text("utf-8").split()) if ORQAGA_DONE.exists() else set()
+        pend, n = {}, 0
+        for c, items in sorted((q.get("ids") or {}).items()):
+            ids = [int(i) for i, _ in items if f"{c}/{int(i)}" not in done]
+            if ids:
+                pend[c] = ids[:ORQAGA_PER_RUN - n]
+                n += len(pend[c])
+            if n >= ORQAGA_PER_RUN:
+                break
+        return pend
+
+    def _orqaga_fetch(self, cl, orq, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage):
+        """Orqaga postlarini o'qish: topilganlari data/bf/tg_yangi.jsonl ga (kanalga emas — egasi ko'rib,
+        tasdiqlagandan keyin, takrorlar olib tashlanib yuboriladi)."""
+        if not orq:
+            return
+        ORQAGA_OUT.parent.mkdir(exist_ok=True)
+        n_read = n_found = 0
+        for c, ids in orq.items():
+            for j in range(0, len(ids), 100):
+                part = ids[j:j + 100]
+                try:
+                    msgs = cl.get_messages(c, ids=part)
+                except FloodWaitError as e:
+                    self.errors["telegram-api"] = f"FloodWait {e.seconds} s (orqaga) — keyingi tekshiruvda davom etadi"
+                    return
+                except Exception as e:  # noqa
+                    self.errors[f"telegram-api/{c}"] = repr(e)[:120]
+                    break
+                recs = []
+                for i, msg in zip(part, msgs):
+                    n_read += 1
+                    text = (msg.message or "") if msg else ""
+                    if not text:
+                        continue
+                    first = tg_title(text)
+                    m = self.kw.match(text, title=first, trusted=True, local=True)
+                    if not m:
+                        continue
+                    links = [e.url for e in (msg.entities or []) if isinstance(e, MessageEntityTextUrl)]
+                    links += re.findall(r"https?://\S+", text)
+                    if isinstance(msg.media, MessageMediaWebPage) and getattr(msg.media.webpage, "url", None):
+                        links.append(msg.media.webpage.url)
+                    url = f"https://t.me/{c}/{i}"
+                    recs.append({
+                        "k": h(web.norm_url(url)), "tk": title_key(first), "url": url, "title": first[:150],
+                        "source": f"t.me/{c}", "keyword": m[1], "kind": m[0], "snippet": snippet(text, m[2], m[3]),
+                        "layer": "Telegram", "date": msg.date.astimezone(TZ).isoformat(),
+                        "found_at": NOW.isoformat(timespec="seconds"), "lang": "tg", "img": "",
+                        "nums": ver.numbers(text[:1500]), "links": [web.norm_url(x) for x in links][:6],
+                        "outlet": self.tg_outlet(c), "orqaga": "tg_yangi"})
+                if recs:
+                    with ORQAGA_OUT.open("a", encoding="utf-8") as f:
+                        for r in recs:
+                            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+                    n_found += len(recs)
+                with ORQAGA_DONE.open("a", encoding="utf-8") as f:
+                    f.write("".join(f"{c}/{i}\n" for i in part))
+        log.info("Orqaga (yangi format, 1-noyabrdan): %d ta post o'qildi, %d ta topilma", n_read, n_found)
 
     def telegram_layer(self):
         """Ochiq Telegram kanallari (t.me/s/<kanal> — login shart emas)."""
