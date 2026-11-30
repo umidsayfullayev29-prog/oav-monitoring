@@ -2,6 +2,14 @@
 import re
 import html as htmllib
 
+# O'zbekcha iboralar: idora egasi (davlat) doim oldinda yoziladi — "Tojikiston statistika agentligi".
+UZ_PHRASE = re.compile(r"qomita|қўмита|agentlig|агентлиг|bolim|бўлим|royxat|рўйхат")
+# Iboradan keyin davlat nomi faqat shunday yopishgan bo'lsa egasi hisoblanadi:
+# "комитета по статистике Кыргызстана", "Statistics Agency of (the Republic of) Tajikistan",
+# "Агентства по статистике при Президенте Республики Таджикистан"
+ATTACHED = re.compile(r"^\w*\s+(?:under\s+the\s+president\s+|при\s+президенте\s+)?(?:of\s+)?(?:the\s+)?"
+                      r"(?:republic\s+of\s+|республики\s+)?$")
+
 APOS = set("'ʻʼ‘’`´ʹ′")
 COMBINING_DOT = "̇"
 # Yangi lotin yozuvi (Özbekiston, qömita, yaşaydi, ğ, ç) va turkiy harflar — odatiy o'zbek lotiniga
@@ -107,9 +115,22 @@ class Matcher:
         stop = [x for x in (t.find(". ", e, b2), t.find("\n", e, b2)) if x >= 0]
         if stop:
             b2 = min(stop)
-        return self._foreign_near(t[a:b2], s - a, e - a, s - a, b2 - e)
+        # oldidagi davlat nomi (O'zbekiston nomi ikki tomonda ham hisobga olinadi) yoki keyin yopishgan davlat nomi
+        return self._foreign_near(t[a:b2], s - a, e - a, s - a, 0, b2 - e) or self._attached_after(t, s, e)
 
-    def _foreign_near(self, t, s, e, before=45, after=22):
+    def _attached_after(self, t, s, e, w=60):
+        """Iboradan keyin unga bevosita yopishgan davlat nomi bormi ("... по статистике Кыргызстана").
+        "По данным Нацкомстата, экспорт в Казахстан" — yopishmagan, hisobga olinmaydi."""
+        if not self.foreign or UZ_PHRASE.search(t[s:e]):
+            return False
+        win = t[e:e + w]
+        m = self.foreign.search(win)
+        return bool(m and ATTACHED.match(win[:m.start()]))
+
+    def _marker_count(self, t):
+        return len(re.findall("|".join(re.escape(m) for m in self.markers), t)) if self.markers else 0
+
+    def _foreign_near(self, t, s, e, before=45, after=22, m_after=None):
         """Ibora yonida (oldida 45, ortida 22 belgi) boshqa davlat nomi
         O'zbekiston nomidan yaqinroq turibdimi: "Tojikiston statistika agentligi",
         "комитет по статистике Кыргызстана", "Statistics Agency of Kazakhstan"."""
@@ -119,7 +140,8 @@ class Matcher:
         if df is None:
             return False
         dm = self._dist(t, s, e, before, lambda x: [(m.start(), m.end()) for mk in self.markers
-                                                    for m in re.finditer(re.escape(mk), x)], after)
+                                                    for m in re.finditer(re.escape(mk), x)],
+                        after if m_after is None else m_after)
         return dm is None or df < dm
 
     def match(self, text: str, title: str = "", trusted: bool = False):
@@ -146,7 +168,7 @@ class Matcher:
             for p in self.context:
                 for m in p.finditer(t):
                     s, e = m.start(), m.end()
-                    if self._foreign_near(t, s, e):
+                    if self._foreign_near(t, s, e, 45, 0, 22) or self._attached_after(t, s, e):
                         continue  # "... Kazakhstan statistics agency" kabi
                     if title_foreign:
                         # Sarlavha boshqa davlat haqida: O'zbekiston nomi shu gapning o'zida bo'lishi shart
@@ -155,7 +177,9 @@ class Matcher:
                         if self.has_marker(t[a:b]) and not self._foreign_near(t, s, e, 120, 120):
                             found = ("aniq", m)
                             break
-                        continue
+                        if self._marker_count(t) < 3:
+                            continue
+                        # matnda O'zbekiston kamida 3 marta tilga olingan — maqola baribir O'zbekiston haqida
                     near = self.has_marker(t[max(0, s - 120): e + 120])
                     if near and not self._foreign_near(t, s, e, 120, 120):
                         found = ("aniq", m)

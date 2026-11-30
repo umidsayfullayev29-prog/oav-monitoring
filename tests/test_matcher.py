@@ -83,3 +83,32 @@ def test_foreign_title_census_needs_uzbekistan_in_sentence():
     # sarlavha boshqa davlat haqida, lekin gapning o'zida O'zbekiston bor — qoladi
     txt2 = "Uzbekistan's agricultural census was completed in April, officials said."
     assert M.match(txt2, title="Kyrgyzstan and Uzbekistan farmers compared", trusted=True) is not None
+
+
+OWN_WITHOUT_UZBEKISTAN = [
+    # (sarlavha, matn) — O'zbekiston so'zisiz, lekin bizniki: topilishi shart
+    ("Inflyatsiya pasaydi", "Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, yanvar–sentabrda inflyatsiya 6,6 foiz."),
+    ("Qozog‘istonga eksport 20 foizga oshdi", "Milliy statistika qo‘mitasi ma’lumotiga ko‘ra, Qozog‘istonga eksport oshdi."),
+    ("Xitoy bilan savdo 13 mlrd dollardan oshdi", "Statistika qo‘mitasi Xitoy bilan savdo aylanmasi 13,2 mlrd dollar ekanini aytdi."),
+    ("Экспорт в Казахстан вырос", "По данным Национального комитета по статистике, экспорт в Казахстан вырос на 12%."),
+    ("Экспорт в Казахстан вырос", "По данным Нацкомстата, экспорт в Казахстан вырос на 12%."),
+    ("Kazakh Coal Costs Greenhouse Operators $110 a Tonne",
+     "Uzbekistan's greenhouse operators pay more. Uzbek importers say. In Uzbekistan the price rose. "
+     "According to the State Committee on Statistics, retail prices rose."),
+]
+FOREIGN_AGENCIES = [
+    ("Рост населения", "По данным Национального комитета по статистике Кыргызстана, население выросло."),
+    ("Tourists", "According to the Statistics Agency of Tajikistan, the country welcomed 1.7 million tourists."),
+    ("Рост", "Агентство по статистике при Президенте Республики Таджикистан сообщило о росте."),
+    ("Population", "The National Statistical Committee of the Kyrgyz Republic reported growth."),
+]
+
+
+def test_own_mentions_without_uzbekistan_word():
+    for title, txt in OWN_WITHOUT_UZBEKISTAN:
+        assert M.match(txt, title=title, trusted=True) is not None, txt
+
+
+def test_foreign_agencies_after_phrase():
+    for title, txt in FOREIGN_AGENCIES:
+        assert M.match(txt, title=title, trusted=True) is None, txt
