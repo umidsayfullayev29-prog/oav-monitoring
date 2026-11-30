@@ -197,6 +197,18 @@ def load_state():
         return {"last_id": 0, "pending": [], "sent": []}
 
 
+async def open_channel(client, st):
+    """Kanal manzili (id, access_hash) holat faylida saqlanadi: har soat nomini qayta aniqlash (ResolveUsername)
+    akkaunt bo'yicha cheklangan — 30.11 da 2,3 soatlik FloodWait shundan."""
+    from telethon.tl.types import InputPeerChannel
+    if st.get("peer"):
+        return InputPeerChannel(*st["peer"])
+    ent = await client.get_input_entity(CHANNEL)
+    if isinstance(ent, InputPeerChannel):
+        st["peer"] = [ent.channel_id, ent.access_hash]
+    return ent
+
+
 def save_state(st):
     st["sent"] = st.get("sent", [])[-3000:]
     STATE_PATH.parent.mkdir(exist_ok=True)
@@ -431,7 +443,7 @@ async def main_async():
 
     async with TelegramClient(StringSession(sess), int(api_id), api_hash) as client:
         try:
-            entity = await client.get_entity(CHANNEL)
+            entity = await open_channel(client, st)
         except Exception as e:  # noqa
             log.error("Kanal ochilmadi (%s): %s", CHANNEL, e)
             return 1

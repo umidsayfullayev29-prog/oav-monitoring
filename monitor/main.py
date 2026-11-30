@@ -584,7 +584,9 @@ class Run:
             cl.connect()
             if not cl.is_user_authorized():
                 raise RuntimeError("TG_SESSION_MONITOR yaroqsiz (akkauntdan chiqilgan?)")
-            self._tg_budget = {"resolve": 25}     # yangi kanal nomini aniqlash (ResolveUsername) — qattiq cheklangan
+            # yangi kanal nomini aniqlash (ResolveUsername) akkaunt bo'yicha cheklangan va gazeta bilan umumiy —
+            # har tekshiruvda ko'pi bilan 5 ta (30.11: 25 tadan qilinganda gazeta 2,3 soat to'xtadi)
+            self._tg_budget = {"resolve": 5}
             for c, ids in list(pend.items())[:80]:
                 try:
                     peer = self._tg_peer(cl, c)
@@ -644,7 +646,7 @@ class Run:
         peers = self.meta.setdefault("tg_peers", {})
         if c in peers:
             return InputPeerChannel(*peers[c])
-        if self._tg_budget.get("resolve", 0) <= 0:
+        if self._tg_budget.get("resolve", 0) <= 0 or NOW.timestamp() < self.meta.get("tg_resolve_pause", 0):
             return None
         self._tg_budget["resolve"] -= 1
         ent = cl.get_input_entity(c)
@@ -655,6 +657,8 @@ class Run:
     def _tg_flood(self, seconds):
         """FloodWait: shu vaqt o'tguncha Telegram API'ga murojaat qilinmaydi (postlar keyin o'qiladi)."""
         self.meta["tg_flood_until"] = int(NOW.timestamp()) + int(seconds) + 30
+        if seconds > 600:   # uzoq cheklov: bir sutka yangi kanal nomlari aniqlanmaydi (gazetaga ham ta'sir qiladi)
+            self.meta["tg_resolve_pause"] = int(NOW.timestamp()) + 86400
         self.tg_flooded = True
         log.warning("Telegram API: FloodWait %s s", seconds)
         if seconds > 3600:   # uzoq cheklov — egasiga xabar
