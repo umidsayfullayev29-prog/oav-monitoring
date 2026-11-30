@@ -130,3 +130,14 @@ def test_doubtful_cases_go_to_owner():
     # oddiy o'z chiqishimiz — aniq
     assert M.match("Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, inflyatsiya pasaydi.",
                    title="Inflyatsiya", trusted=True, local=True)[0] == "aniq"
+
+
+def test_foreign_country_in_other_languages():
+    """30.11: icma.az — "Ermənistan Statistika Komitəsi" (ozarbayjon tilida), sahifa chetida "Özbəkistan" bor."""
+    title = "Ermənistanda əhalinin 17.3 faizi yoxsuldur Hökumət vədlərini yerinə yetirə bilməyib | Icma.az"
+    txt = ("Yoxsulluq səviyyəsi 2025-ci ilin yekunlarına əsasən 17,3 faiz təşkil edib. Ermənistan Statistika "
+           "Komitəsinin dərc etdiyi rəsmi rəqəmlərə görə, ifrat yoxsulluq 0,5 faizə düşüb. "
+           "Digər xəbərlər: Özbəkistan prezidenti Bakıya səfər edəcək.")
+    assert M.match(txt, title=title, trusted=True) is None
+    own = "Özbəkistan Statistika Komitəsinin məlumatına görə, ölkədə inflyasiya 6,5 faiz olub."
+    assert M.match(own, title="Özbəkistanda inflyasiya 6,5 faiz", trusted=True)[0] == "aniq"
