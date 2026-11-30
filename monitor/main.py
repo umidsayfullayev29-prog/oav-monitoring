@@ -515,7 +515,7 @@ class Run:
             st["miss"] = sorted(miss | {f"{c}/{i}" for c, ids in pend.items() for i in ids})[-3000:]
             return
         logging.getLogger("telethon").setLevel(logging.WARNING)
-        got, done, cl = 0, set(), None
+        got, done, cl, empty = 0, set(), None, 0
         # Telegram qatlami parallel oqimda (ThreadPoolExecutor) ishlaydi — Telethon'ga shu oqimning o'z
         # event loop'i kerak ("There is no current event loop in thread ..." xatosi, 30.11)
         import asyncio
@@ -554,6 +554,7 @@ class Run:
                         links.append(msg.media.webpage.url)
                     p = {"post": f"{c}/{msg.id}", "text": text, "links": links, "img": None, "date": msg.date}
                     got += 1
+                    empty += not text
                     if text:
                         self._tg_handle(c, p, ai_chans, out, s)
                     else:
@@ -582,7 +583,7 @@ class Run:
         st["oqildi"] = st.get("oqildi", 0) + got
         rest = {f"{c}/{i}" for c, ids in pend.items() for i in ids} - done
         st["miss"] = sorted((miss - done) | rest)[-3000:]
-        log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d", total, got)
+        log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d (matnsiz %d)", total, got, empty)
 
     def _tg_peer(self, cl, c):
         """Kanalning (id, access_hash) jufti meta'da saqlanadi: har safar nomini qayta aniqlash
@@ -632,7 +633,15 @@ class Run:
         if not orq:
             return
         ORQAGA_OUT.parent.mkdir(exist_ok=True)
-        n_read = n_found = 0
+        cnt = {"read": 0, "empty": 0, "found": 0}
+        try:
+            self._orqaga_loop(cl, orq, cnt, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage)
+        finally:
+            log.info("Orqaga (yangi format, 1-noyabrdan): %d ta post o'qildi (matnsiz %d), %d ta topilma%s",
+                     cnt["read"], cnt["empty"], cnt["found"],
+                     " — FloodWait, keyingi tekshiruvda davom etadi" if getattr(self, "tg_flooded", False) else "")
+
+    def _orqaga_loop(self, cl, orq, cnt, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage):
         for c, ids in orq.items():
             for j in range(0, len(ids), 100):
                 part = ids[j:j + 100]
@@ -651,9 +660,10 @@ class Run:
                     break
                 recs = []
                 for i, msg in zip(part, msgs):
-                    n_read += 1
+                    cnt["read"] += 1
                     text = (msg.message or "") if msg else ""
                     if not text:
+                        cnt["empty"] += 1
                         continue
                     first = tg_title(text)
                     m = self.kw.match(text, title=first, trusted=True, local=True)
@@ -675,10 +685,9 @@ class Run:
                     with ORQAGA_OUT.open("a", encoding="utf-8") as f:
                         for r in recs:
                             f.write(json.dumps(r, ensure_ascii=False) + "\n")
-                    n_found += len(recs)
+                    cnt["found"] += len(recs)
                 with ORQAGA_DONE.open("a", encoding="utf-8") as f:
                     f.write("".join(f"{c}/{i}\n" for i in part))
-        log.info("Orqaga (yangi format, 1-noyabrdan): %d ta post o'qildi, %d ta topilma", n_read, n_found)
 
     def telegram_layer(self):
         """Ochiq Telegram kanallari (t.me/s/<kanal> — login shart emas)."""
