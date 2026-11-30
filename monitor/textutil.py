@@ -2,6 +2,12 @@
 import re
 import html as htmllib
 
+# Ro'yxatga olish iboralari ("aholini ro'yxatga olish", "aholi ro'yxati") — har qanday davlatning ro'yxatga olishi
+# bo'lishi mumkin: sarlavha boshqa davlat haqida bo'lsa, gapning o'zida O'zbekiston bo'lishi shart (30.11, Hindiston)
+CENSUS = re.compile(r"royxat|рўйхат")
+
+DIGEST = re.compile(r"dayjest|дайжест|digest")
+
 # O'zbekcha iboralar: idora egasi (davlat) doim oldinda yoziladi — "Tojikiston statistika agentligi".
 UZ_PHRASE = re.compile(r"qomita|қўмита|agentlig|агентлиг|bolim|бўлим|royxat|рўйхат")
 # Iboradan keyin davlat nomi faqat shunday yopishgan bo'lsa egasi hisoblanadi:
@@ -158,9 +164,23 @@ class Matcher:
         doubt = None
         uz_any = self.has_marker(t)
         nt = norm(title) if title else ""
-        title_foreign = bool(nt and self.foreign and self.foreign.search(nt) and not self.has_marker(nt))
+        # dayjest sarlavhasi bir nechta xabardan iborat ("Hamas ..., Tramp ... – kun dayjesti") — bitta davlat haqida emas
+        title_foreign = bool(nt and self.foreign and self.foreign.search(nt) and not self.has_marker(nt)
+                             and not DIGEST.search(nt))
         for p in self.strong:
+            census = bool(CENSUS.search(p.pattern))
             for m in p.finditer(t):
+                if census and title_foreign:
+                    a, b = self._sentence(t, m.start(), m.end(), 120)
+                    if self.has_marker(t[a:b]) and not self._foreign_near(t, m.start(), m.end(), 120, 120):
+                        found = ("aniq", m)
+                        break
+                    if self._marker_count(t) >= 3:
+                        found = ("shubhali", m)    # matnda O'zbekiston 3+ marta — egasi hal qiladi
+                        break
+                    if doubt is None and uz_any:
+                        doubt = m
+                    continue
                 if (title_foreign and not self.has_marker(t[:m.start()])
                         and self._foreign_near(t, m.start(), m.end(), 250, 0)) \
                         or self._foreign_near_sentence(t, m.start(), m.end()):
@@ -208,6 +228,11 @@ class Matcher:
                     break
         if not found and doubt is not None and local:
             found = ("shubhali", doubt)
+        if found and found[0] == "aniq" and title_foreign:
+            # Sarlavha boshqa davlat haqida: topilgan gapning o'zida O'zbekiston bo'lmasa — kanalga emas, egasiga
+            a, b = self._sentence(t, found[1].start(), found[1].end(), 120)
+            if not self.has_marker(t[a:b]):
+                found = ("shubhali", found[1])
         if not found:
             for p in self.weak:
                 m = p.search(t)

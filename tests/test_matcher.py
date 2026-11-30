@@ -141,3 +141,22 @@ def test_foreign_country_in_other_languages():
     assert M.match(txt, title=title, trusted=True) is None
     own = "Özbəkistan Statistika Komitəsinin məlumatına görə, ölkədə inflyasiya 6,5 faiz olub."
     assert M.match(own, title="Özbəkistanda inflyasiya 6,5 faiz", trusted=True)[0] == "aniq"
+
+
+def test_foreign_title_census_and_safety_net():
+    """30.11: gapim.uz — Hindiston: "aholini ro'yxatga olish" boshqa davlatniki; boshqa davlat sarlavhali topilmalar
+    gapda O'zbekiston bo'lmasa — kanalga emas, egasiga."""
+    t = "Hindiston parlamentdagi o‘rinlar sonini oshirish va saylov xaritasini qayta chizish bo‘yicha qonun loyihasi"
+    x = ("Hindiston hukumati qonun loyihasini taqdim etdi. U chegaralarni 2011-yilgi aholini ro‘yxatga olish "
+         "ma’lumotlari asosida qayta chizishga ruxsat beradi.")
+    assert M.match(x, title=t, trusted=True, local=True) is None
+    # dayjest — bitta davlat haqida emas
+    d = M.match("Aholini ro‘yxatga olishning yakuniy natijalari e’lon qilindi.",
+                title="Hamas Isroilga javob qaytarmoqchi, Tramp Putinni kutyapti – kun dayjesti", trusted=True)
+    assert d and d[0] == "aniq"
+    # boshqa davlat sarlavhasi + bizning qo'mita: gapda O'zbekiston yo'q — egasiga; bor — kanalga
+    t2 = "Qozog‘istonga eksport 20 foizga oshdi"
+    a = M.match("Milliy statistika qo‘mitasi ma’lumotiga ko‘ra, Qozog‘istonga eksport oshdi.", title=t2, trusted=True)
+    b = M.match("Milliy statistika qo‘mitasi ma’lumotiga ko‘ra, O‘zbekistondan Qozog‘istonga eksport oshdi.",
+                title=t2, trusted=True)
+    assert a[0] == "shubhali" and b[0] == "aniq"
