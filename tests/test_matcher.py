@@ -112,3 +112,21 @@ def test_own_mentions_without_uzbekistan_word():
 def test_foreign_agencies_after_phrase():
     for title, txt in FOREIGN_AGENCIES:
         assert M.match(txt, title=title, trusted=True) is None, txt
+
+
+def test_doubtful_cases_go_to_owner():
+    """30.11: ikkilanadigan holatlar — "shubhali" (shaxsan egasiga), faqat O'zbek manbalarida."""
+    txt = ("Qirg‘iziston Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, aholi 7,3 mln kishiga yetdi. "
+           "O‘zbekistonda esa bu ko‘rsatkich 38 mln.")
+    r = M.match(txt, title="Qo‘shnida aholi o‘sdi", trusted=True, local=True)
+    assert r and r[0] == "shubhali"
+    assert M.match(txt, title="Qo‘shnida aholi o‘sdi", trusted=True, local=False) is None
+    # O'zbekiston umuman tilga olinmagan bo'lsa — shubha yo'q, shunchaki xorijiy
+    txt2 = "Qirg‘iziston Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, aholi 7,3 mln kishiga yetdi."
+    assert M.match(txt2, title="Qo‘shnida aholi o‘sdi", trusted=True, local=True) is None
+    # sarlavha boshqa davlat haqida, O'zbekiston 3+ marta — shubhali
+    _, txt3 = OWN_WITHOUT_UZBEKISTAN[-1]
+    assert M.match(txt3, title="Coal from Kazakhstan costs greenhouses $110 a tonne", trusted=True)[0] == "shubhali"
+    # oddiy o'z chiqishimiz — aniq
+    assert M.match("Milliy statistika qo‘mitasi ma’lumotlariga ko‘ra, inflyatsiya pasaydi.",
+                   title="Inflyatsiya", trusted=True, local=True)[0] == "aniq"

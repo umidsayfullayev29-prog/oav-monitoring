@@ -144,32 +144,45 @@ class Matcher:
                         after if m_after is None else m_after)
         return dm is None or df < dm
 
-    def match(self, text: str, title: str = "", trusted: bool = False):
-        """(turi, topilgan ibora, boshlanish, tugash) — asl matn bo'yicha, yoki None."""
+    def match(self, text: str, title: str = "", trusted: bool = False, local: bool = False):
+        """(turi, topilgan ibora, boshlanish, tugash) — asl matn bo'yicha, yoki None.
+
+        turi: "aniq" — kanalga; "shubhali" — ikkilanadigan holat, egasiga shaxsan yuboriladi:
+          * ibora boshqa davlat nomi sababli tashlanadi, lekin matnda O'zbekiston ham bor
+            (faqat local=True — O'zbek saytlari va Telegram kanallari uchun);
+          * sarlavha boshqa davlat haqida, matnda O'zbekiston 3+ marta tilga olingan."""
         t, idx = norm_with_map(text or "")
         if not t:
             return None
         found = None
+        doubt = None
+        uz_any = self.has_marker(t)
         nt = norm(title) if title else ""
         title_foreign = bool(nt and self.foreign and self.foreign.search(nt) and not self.has_marker(nt))
         for p in self.strong:
             for m in p.finditer(t):
-                if title_foreign and not self.has_marker(t[:m.start()]) \
-                        and self._foreign_near(t, m.start(), m.end(), 250, 0):
-                    continue  # maqola boshqa davlat haqida va ibora o'sha davlat idorasini bildiradi
-                if not self._foreign_near_sentence(t, m.start(), m.end()):
-                    found = ("aniq", m)
-                    break
+                if (title_foreign and not self.has_marker(t[:m.start()])
+                        and self._foreign_near(t, m.start(), m.end(), 250, 0)) \
+                        or self._foreign_near_sentence(t, m.start(), m.end()):
+                    # boshqa davlat idorasi ko'rinadi; matnda O'zbekiston ham bo'lsa — ikkilanadigan holat
+                    if doubt is None and uz_any:
+                        doubt = m
+                    continue
+                found = ("aniq", m)
+                break
             if found:
                 break
         if not found:
             title_has = self.has_marker(norm(title)) if title else False
-            any_marker = trusted and self.has_marker(t)
+            any_marker = trusted and uz_any
             for p in self.context:
                 for m in p.finditer(t):
                     s, e = m.start(), m.end()
                     if self._foreign_near(t, s, e, 45, 0, 22) or self._attached_after(t, s, e):
+                        if doubt is None and uz_any:
+                            doubt = m
                         continue  # "... Kazakhstan statistics agency" kabi
+                    kind = "aniq"
                     if title_foreign:
                         # Sarlavha boshqa davlat haqida: O'zbekiston nomi shu gapning o'zida bo'lishi shart
                         # (sahifadagi "Read more: Uzbek airline..." kabi begona havolalar hisobga olinmaydi)
@@ -178,17 +191,23 @@ class Matcher:
                             found = ("aniq", m)
                             break
                         if self._marker_count(t) < 3:
+                            if doubt is None and uz_any:
+                                doubt = m
                             continue
-                        # matnda O'zbekiston kamida 3 marta tilga olingan — maqola baribir O'zbekiston haqida
+                        kind = "shubhali"   # O'zbekiston 3+ marta tilga olingan, lekin sarlavha boshqa davlat haqida
                     near = self.has_marker(t[max(0, s - 120): e + 120])
                     if near and not self._foreign_near(t, s, e, 120, 120):
-                        found = ("aniq", m)
+                        found = (kind, m)
                         break
                     if (title_has or any_marker) and not self._foreign_near(t, s, e, 350, 200):
-                        found = ("aniq", m)
+                        found = (kind, m)
                         break
+                    if (near or title_has or any_marker) and doubt is None:
+                        doubt = m        # O'zbekiston bor, lekin boshqa davlat nomi undan yaqinroq
                 if found:
                     break
+        if not found and doubt is not None and local:
+            found = ("shubhali", doubt)
         if not found:
             for p in self.weak:
                 m = p.search(t)

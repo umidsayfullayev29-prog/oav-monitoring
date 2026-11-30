@@ -107,7 +107,8 @@ class Run:
                 if BF_SINCE and fname == "found.jsonl":
                     # qayta ko'rishda: faqat kanalga allaqachon ketganlar "bor" hisoblanadi
                     fa = r.get("found_at") or ""
-                    if fa < CHANNEL_START or r.get("kind") == "taxminiy" or "news.google." in (r.get("url") or ""):
+                    if fa < CHANNEL_START or r.get("kind") in ("taxminiy", "shubhali") \
+                            or "news.google." in (r.get("url") or ""):
                         continue
                     if r.get("nums") or r.get("img") or r.get("links"):
                         self.recent.append(r)
@@ -521,7 +522,7 @@ class Run:
                 self.mark_checked(url)
                 s["checked"] += 1
                 first = p["text"].split("\n", 1)[0] if p["text"] else ""
-                m = self.kw.match(p["text"], title=first, trusted=True) if p["text"] else None
+                m = self.kw.match(p["text"], title=first, trusted=True, local=True) if p["text"] else None
                 if not m and c in ai_chans and ai.available():
                     self.ai_queue.append({"c": c, "url": url, "text": p["text"], "img": p.get("img"),
                                           "date": p["date"].isoformat() if p["date"] else None,
@@ -640,7 +641,7 @@ class Run:
             return
         full = "\n".join(x for x in (title, art.get("desc") or c.get("desc") or "", art["text"]) if x)
         trusted = c["source"].endswith(".uz") or c["source"] in self.site_domains
-        m = self.kw.match(full, title=title, trusted=trusted)
+        m = self.kw.match(full, title=title, trusted=trusted, local=c["source"].endswith(".uz"))
         if m:
             kind, kwd, a, b = m
             self.add_found(url=art.get("final") or c["url"], title=title, source=c["source"], keyword=kwd,
@@ -783,7 +784,8 @@ class Run:
             if art and not err:
                 title = art["title"] or g["title"]
                 full = "\n".join(x for x in (title, art.get("desc") or "", art["text"]) if x)
-                m = self.kw.match(full, title=title, trusted=True)
+                m = self.kw.match(full, title=title, trusted=True,
+                                  local=web.host_of(art.get("final") or real).endswith(".uz"))
                 self.mark_checked(real)
                 if m:
                     self.add_found(url=art.get("final") or real, title=title, source=g["source"], keyword=m[1],
@@ -1110,6 +1112,8 @@ def problem_reason(r):
         return "Google havolasi: asl manzil aniqlanmadi — tekshiring"
     if r.get("kind") == "taxminiy":
         return "Taxminiy moslik — tekshiring"
+    if r.get("kind") == "shubhali":
+        return "Ikkilanadigan holat: yonida boshqa davlat nomi bor — qo'mitamizmi, tekshiring"
     return None
 
 
