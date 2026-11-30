@@ -586,7 +586,7 @@ class Run:
                 raise RuntimeError("TG_SESSION_MONITOR yaroqsiz (akkauntdan chiqilgan?)")
             # yangi kanal nomini aniqlash (ResolveUsername) akkaunt bo'yicha cheklangan va gazeta bilan umumiy —
             # har tekshiruvda ko'pi bilan 5 ta (30.11: 25 tadan qilinganda gazeta 2,3 soat to'xtadi)
-            self._tg_budget = {"resolve": 5}
+            self._tg_budget = {"resolve": 25}
             for c, ids in list(pend.items())[:80]:
                 try:
                     peer = self._tg_peer(cl, c)
@@ -641,7 +641,7 @@ class Run:
 
     # 30.11: akkauntning ResolveUsername cheklovi gazetani to'xtatdi — gazeta o'z kanal manzilini saqlab olguncha
     # (ertalabgacha) monitoring yangi kanal nomlarini aniqlamaydi, faqat saqlangan manzillardan foydalanadi
-    RESOLVE_FROM = dt.datetime(2026, 12, 1, 6, 0, tzinfo=TZ).timestamp()
+    RESOLVE_FROM = 0   # 30.11 21:15: egasi — "tezlashtir, gazeta juda zarur emas"
 
     def _tg_peer(self, cl, c):
         """Kanalning (id, access_hash) jufti meta'da saqlanadi: har safar nomini qayta aniqlash
