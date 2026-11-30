@@ -495,6 +495,12 @@ class Run:
         s = self.st("telegram-api")
         s["feeds"] = total
         sess, api_id, api_hash = (os.environ.get(k) for k in ("TG_SESSION_MONITOR", "TG_API_ID", "TG_API_HASH"))
+        flood_until = self.meta.get("tg_flood_until", 0)
+        if NOW.timestamp() < flood_until:
+            st["miss"] = sorted(miss | {f"{c}/{i}" for c, ids in pend.items() for i in ids})[-3000:]
+            log.info("Telegram API: FloodWait tugashini kutyapmiz (%s gacha)",
+                     dt.datetime.fromtimestamp(flood_until, TZ).strftime("%H:%M"))
+            return
         if BF_SINCE or not (sess and api_id and api_hash):
             st["miss"] = sorted(miss | {f"{c}/{i}" for c, ids in pend.items() for i in ids})[-3000:]
             log.info("Yangi formatdagi %d ta post o'qilmadi (TG_SESSION_MONITOR yo'q)", total)
@@ -522,11 +528,15 @@ class Run:
             cl.connect()
             if not cl.is_user_authorized():
                 raise RuntimeError("TG_SESSION_MONITOR yaroqsiz (akkauntdan chiqilgan?)")
+            self._tg_budget = {"resolve": 25}     # yangi kanal nomini aniqlash (ResolveUsername) — qattiq cheklangan
             for c, ids in list(pend.items())[:80]:
                 try:
-                    msgs = cl.get_messages(c, ids=ids[:50])
+                    peer = self._tg_peer(cl, c)
+                    if peer is None:
+                        continue      # bu safar kanal nomini aniqlash navbati yetmadi — keyingi tekshiruvda
+                    msgs = cl.get_messages(peer, ids=ids[:50])
                 except FloodWaitError as e:
-                    self.errors["telegram-api"] = f"FloodWait {e.seconds} s — keyingi tekshiruvda davom etadi"
+                    self._tg_flood(e.seconds)
                     break
                 except Exception as e:  # noqa — bitta kanal xatosi qolganlarini to'xtatmasin
                     s["err"] += 1
@@ -549,7 +559,8 @@ class Run:
                     else:
                         self.mark_checked(f"https://t.me/{p['post']}")
             # jonli postlardan keyin — orqaga ro'yxatidan navbatdagi qism
-            self._orqaga_fetch(cl, orq, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage)
+            if not getattr(self, "tg_flooded", False):
+                self._orqaga_fetch(cl, orq, FloodWaitError, MessageEntityTextUrl, MessageMediaWebPage)
         except Exception as e:  # noqa
             self.errors["telegram-api"] = repr(e)[:150]
         finally:
@@ -572,6 +583,29 @@ class Run:
         rest = {f"{c}/{i}" for c, ids in pend.items() for i in ids} - done
         st["miss"] = sorted((miss - done) | rest)[-3000:]
         log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d", total, got)
+
+    def _tg_peer(self, cl, c):
+        """Kanalning (id, access_hash) jufti meta'da saqlanadi: har safar nomini qayta aniqlash
+        (ResolveUsername) Telegram'da qattiq cheklangan — FloodWait'ning asosiy sababi (30.11)."""
+        from telethon.tl.types import InputPeerChannel
+        peers = self.meta.setdefault("tg_peers", {})
+        if c in peers:
+            return InputPeerChannel(*peers[c])
+        if self._tg_budget.get("resolve", 0) <= 0:
+            return None
+        self._tg_budget["resolve"] -= 1
+        ent = cl.get_input_entity(c)
+        if isinstance(ent, InputPeerChannel):
+            peers[c] = [ent.channel_id, ent.access_hash]
+        return ent
+
+    def _tg_flood(self, seconds):
+        """FloodWait: shu vaqt o'tguncha Telegram API'ga murojaat qilinmaydi (postlar keyin o'qiladi)."""
+        self.meta["tg_flood_until"] = int(NOW.timestamp()) + int(seconds) + 30
+        self.tg_flooded = True
+        log.warning("Telegram API: FloodWait %s s", seconds)
+        if seconds > 3600:   # uzoq cheklov — egasiga xabar
+            self.errors["telegram-api"] = f"Telegram {int(seconds) // 3600} soatga cheklov qo'ydi (FloodWait)"
 
     def _orqaga_pending(self):
         """Orqaga ro'yxatidan hali o'qilmagan ~300 ta post: {kanal: [id, ...]}."""
@@ -602,10 +636,15 @@ class Run:
         for c, ids in orq.items():
             for j in range(0, len(ids), 100):
                 part = ids[j:j + 100]
+                if getattr(self, "tg_flooded", False):
+                    return
                 try:
-                    msgs = cl.get_messages(c, ids=part)
+                    peer = self._tg_peer(cl, c)
+                    if peer is None:
+                        break
+                    msgs = cl.get_messages(peer, ids=part)
                 except FloodWaitError as e:
-                    self.errors["telegram-api"] = f"FloodWait {e.seconds} s (orqaga) — keyingi tekshiruvda davom etadi"
+                    self._tg_flood(e.seconds)
                     return
                 except Exception as e:  # noqa
                     self.errors[f"telegram-api/{c}"] = repr(e)[:120]

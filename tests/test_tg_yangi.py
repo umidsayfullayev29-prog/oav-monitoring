@@ -21,6 +21,17 @@ NORMAL = '''<div class="tgme_widget_message js-widget_message" data-post="darakc
 <time class="time" datetime="2026-11-30T05:53:44+00:00">05:53</time></div>'''
 
 
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _no_real_queue(monkeypatch, tmp_path):
+    """Testlar repodagi haqiqiy orqaga ro'yxatini (data/tg_yangi_queue.json) o'qimasin."""
+    monkeypatch.setattr(main, "ORQAGA_Q", tmp_path / "yoq.json")
+    monkeypatch.setattr(main, "ORQAGA_DONE", tmp_path / "yoq_done.txt")
+    monkeypatch.setattr(main, "ORQAGA_OUT", tmp_path / "bf" / "yoq.jsonl")
+
+
 def test_parse_tg_marks_unsupported():
     posts = {p["post"]: p for p in web.parse_tg(UNSUPPORTED + NORMAL)}
     assert posts["darakchi/146281"]["unsupported"] is True and posts["darakchi/146281"]["text"] == ""
@@ -56,10 +67,16 @@ def test_reads_via_api_and_finds_keyword(monkeypatch):
                                           "Миллий статистика қўмитаси маълумотларига кўра, ..."),
             None]                                      # 146282 — o'chirilgan
 
+    resolved = []
+
     class FakeClient:
         def __init__(self, *a, **k): pass
         def connect(self): pass
         def is_user_authorized(self): return True
+        def get_input_entity(self, c):
+            from telethon.tl.types import InputPeerChannel
+            resolved.append(c)
+            return InputPeerChannel(1004770755, 777)
         def get_messages(self, chan, ids): return msgs
         def disconnect(self): pass
 
@@ -74,6 +91,11 @@ def test_reads_via_api_and_finds_keyword(monkeypatch):
     assert out[0]["title"].startswith("Ўзбекистонда 4 мингдан ортиқ ҳайдовчи")
     assert r.meta["tg_yangi"]["oqildi"] == 1 and r.meta["tg_yangi"]["miss"] == []
     assert r.is_checked("https://t.me/darakchi/146282")      # o'chirilgani qayta so'ralmaydi
+    assert r.meta["tg_peers"]["darakchi"] == [1004770755, 777] and resolved == ["darakchi"]
+    # keyingi safar kanal nomi qayta aniqlanmaydi (kesh)
+    r.tg_unsupported = {"darakchi": [146283]}
+    r.tg_fill_unsupported(set(), out)
+    assert resolved == ["darakchi"]
 
 
 def test_invalid_session_is_reported(monkeypatch):
@@ -122,10 +144,16 @@ def test_orqaga_reads_queue_and_writes_bf(monkeypatch, tmp_path):
                                           message="Ишсизлик даражаси пасайди\\nМиллий статистика қўмитаси маълумотларига кўра ..."),
             146101: types.SimpleNamespace(id=146101, date=d, entities=None, media=None, message="Ob-havo: ertaga yomg'ir")}
 
+    resolved = []
+
     class FakeClient:
         def __init__(self, *a, **k): pass
         def connect(self): pass
         def is_user_authorized(self): return True
+        def get_input_entity(self, c):
+            from telethon.tl.types import InputPeerChannel
+            resolved.append(c)
+            return InputPeerChannel(1004770755, 777)
         def get_messages(self, chan, ids): return [msgs.get(i) for i in ids]
         def disconnect(self): pass
 
@@ -169,3 +197,33 @@ def test_real_telethon_client_in_worker_thread(monkeypatch):
         ex.submit(r.tg_fill_unsupported, set(), out).result()
     assert seen.get("ok"), r.errors
     assert "event loop" not in r.errors.get("telegram-api", "")
+
+
+def test_floodwait_pauses_api_without_alarm(monkeypatch):
+    monkeypatch.setenv("TG_SESSION_MONITOR", "x")
+    monkeypatch.setenv("TG_API_ID", "1")
+    monkeypatch.setenv("TG_API_HASH", "h")
+    from telethon.errors import FloodWaitError
+    calls = []
+
+    class Flood:
+        def __init__(self, *a, **k): pass
+        def connect(self): pass
+        def is_user_authorized(self): return True
+        def get_input_entity(self, c):
+            calls.append(c)
+            raise FloodWaitError(request=None, capture=49)
+        def disconnect(self): pass
+
+    import telethon.sync
+    import telethon.sessions
+    monkeypatch.setattr(telethon.sync, "TelegramClient", Flood)
+    monkeypatch.setattr(telethon.sessions, "StringSession", lambda s: s)
+    r, out = _run(), []
+    r.tg_fill_unsupported(set(), out)
+    assert r.meta["tg_flood_until"] > main.NOW.timestamp()
+    assert "telegram-api" not in r.errors and "warned" not in r.meta["tg_yangi"]     # qisqa cheklov — xabar yo'q
+    r2 = _run()
+    r2.meta = r.meta
+    r2.tg_fill_unsupported(set(), out)          # kutish vaqtida API'ga umuman murojaat yo'q
+    assert calls == ["darakchi"]
