@@ -27,6 +27,7 @@ import pytest  # noqa: E402
 @pytest.fixture(autouse=True)
 def _no_real_queue(monkeypatch, tmp_path):
     """Testlar repodagi haqiqiy orqaga ro'yxatini (data/tg_yangi_queue.json) o'qimasin."""
+    monkeypatch.setattr(main.Run, "RESOLVE_FROM", 0)     # testda nom aniqlash vaqt cheklovisiz
     monkeypatch.setattr(main, "ORQAGA_Q", tmp_path / "yoq.json")
     monkeypatch.setattr(main, "ORQAGA_DONE", tmp_path / "yoq_done.txt")
     monkeypatch.setattr(main, "ORQAGA_OUT", tmp_path / "bf" / "yoq.jsonl")
@@ -221,11 +222,11 @@ def test_floodwait_pauses_api_without_alarm(monkeypatch):
     monkeypatch.setattr(telethon.sessions, "StringSession", lambda s: s)
     r, out = _run(), []
     r.tg_fill_unsupported(set(), out)
-    assert r.meta["tg_flood_until"] > main.NOW.timestamp()
-    assert "telegram-api" not in r.errors and "warned" not in r.meta["tg_yangi"]     # qisqa cheklov — xabar yo'q
+    assert r.meta["tg_resolve_pause"] > main.NOW.timestamp()          # cheklov faqat nom aniqlashga
+    assert "telegram-api" not in r.errors and "warned" not in r.meta["tg_yangi"]     # xabar yo'q
     r2 = _run()
     r2.meta = r.meta
-    r2.tg_fill_unsupported(set(), out)          # kutish vaqtida API'ga umuman murojaat yo'q
+    r2.tg_fill_unsupported(set(), out)          # cheklov vaqtida nom qayta aniqlanmaydi
     assert calls == ["darakchi"]
 
 

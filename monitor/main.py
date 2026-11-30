@@ -639,6 +639,10 @@ class Run:
         st["miss"] = sorted((miss - done) | rest)[-3000:]
         log.info("Yangi formatdagi postlar: %d ta, Telegram API orqali o'qildi %d (matnsiz %d)", total, got, empty)
 
+    # 30.11: akkauntning ResolveUsername cheklovi gazetani to'xtatdi — gazeta o'z kanal manzilini saqlab olguncha
+    # (ertalabgacha) monitoring yangi kanal nomlarini aniqlamaydi, faqat saqlangan manzillardan foydalanadi
+    RESOLVE_FROM = dt.datetime(2026, 12, 1, 6, 0, tzinfo=TZ).timestamp()
+
     def _tg_peer(self, cl, c):
         """Kanalning (id, access_hash) jufti meta'da saqlanadi: har safar nomini qayta aniqlash
         (ResolveUsername) Telegram'da qattiq cheklangan — FloodWait'ning asosiy sababi (30.11)."""
@@ -646,10 +650,19 @@ class Run:
         peers = self.meta.setdefault("tg_peers", {})
         if c in peers:
             return InputPeerChannel(*peers[c])
-        if self._tg_budget.get("resolve", 0) <= 0 or NOW.timestamp() < self.meta.get("tg_resolve_pause", 0):
+        if (self._tg_budget.get("resolve", 0) <= 0 or NOW.timestamp() < self.RESOLVE_FROM
+                or NOW.timestamp() < self.meta.get("tg_resolve_pause", 0)):
             return None
         self._tg_budget["resolve"] -= 1
-        ent = cl.get_input_entity(c)
+        from telethon.errors import FloodWaitError
+        try:
+            ent = cl.get_input_entity(c)
+        except FloodWaitError as e:
+            # cheklov faqat nom aniqlashga: saqlangan kanallar o'qilishda davom etadi
+            self.meta["tg_resolve_pause"] = int(NOW.timestamp()) + int(e.seconds) + 60
+            self._tg_budget["resolve"] = 0
+            log.warning("Telegram: kanal nomini aniqlash cheklandi (%s s) — saqlangan kanallar bilan davom", e.seconds)
+            return None
         if isinstance(ent, InputPeerChannel):
             peers[c] = [ent.channel_id, ent.access_hash]
         return ent
