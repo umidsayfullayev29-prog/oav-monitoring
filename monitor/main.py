@@ -107,7 +107,7 @@ class Run:
                 if BF_SINCE and fname == "found.jsonl":
                     # qayta ko'rishda: faqat kanalga allaqachon ketganlar "bor" hisoblanadi
                     fa = r.get("found_at") or ""
-                    if fa < CHANNEL_START or r.get("kind") in ("taxminiy", "shubhali") \
+                    if fa < CHANNEL_START or r.get("kind") in ("taxminiy", "shubhali", "gemini") \
                             or "news.google." in (r.get("url") or ""):
                         continue
                     if r.get("nums") or r.get("img") or r.get("links"):
@@ -521,7 +521,7 @@ class Run:
                     continue
                 self.mark_checked(url)
                 s["checked"] += 1
-                first = p["text"].split("\n", 1)[0] if p["text"] else ""
+                first = tg_title(p["text"])
                 m = self.kw.match(p["text"], title=first, trusted=True, local=True) if p["text"] else None
                 if not m and c in ai_chans and ai.available():
                     self.ai_queue.append({"c": c, "url": url, "text": p["text"], "img": p.get("img"),
@@ -551,7 +551,6 @@ class Run:
         if not queue or not ai.available():
             self.meta["ai_pending"] = queue[-150:]
             return
-        dm_chans = set(c.lower() for c in (self.src.get("telegram_channels_ai_dm") or []))
         t0 = time.monotonic()
         rest, fails = [], 0
         for i, q in enumerate(queue):
@@ -578,13 +577,12 @@ class Run:
                 continue
             self.st("gemini")["found"] += 1
             date = dt.datetime.fromisoformat(q["date"]) if q.get("date") else None
-            first = ((q["text"] or "").split("\n", 1)[0] or ev or "Rasm")[:150]
+            first = (tg_title(q["text"]) or ev or "Rasm")[:150]
             added = self.add_found(url=q["url"], title=first, source=f"t.me/{q['c']}", keyword="AI: " + reason[:60],
-                                   kind="aniq", snip=html.escape(ev or reason), date=date, layer="Telegram",
+                                   kind="gemini", snip=html.escape(ev or reason), date=date, layer="Telegram",
                                    nums=ver.numbers((q["text"] or "")[:1500]), links=q.get("links") or [],
                                    outlet=self.tg_outlet(q["c"]))
-            if added and q["c"] in dm_chans:
-                self.new_found[-1]["notify_dm"] = True
+            if added:      # Gemini topgani kanalga emas, faqat egasiga boradi (problem_reason: "gemini")
                 self.new_found[-1]["ai_reason"] = reason
         self.meta["ai_pending"] = rest[-150:]
         if queue:
@@ -971,7 +969,7 @@ class Run:
             layers[r.get("layer") or "?"] = layers.get(r.get("layer") or "?", 0) + 1
             o = ver.outlet(r)
             by_oav[o] = by_oav.get(o, 0) + 1
-        ai = sum(1 for r in to_channel if str(r.get("keyword", "")).startswith("AI:"))
+        ai = sum(1 for r in recs if not r.get("alt_of") and str(r.get("keyword", "")).startswith("AI:"))
         top = sorted(by_oav.items(), key=lambda x: (-x[1], x[0]))[:20]
         shown = max(start, first) if first else start
         ts = sorted(t for t in set(self.meta.get("run_log", [])) if t >= start.timestamp())
@@ -980,7 +978,7 @@ class Run:
                  f"Kanalga ketgan chiqishlar: <b>{len(to_channel)}</b>"]
         if layers:
             lines.append("• " + ", ".join(f"{html.escape(k)}: {v}" for k, v in sorted(layers.items(), key=lambda x: -x[1])))
-        lines += [f"• shundan Gemini topgan: {ai}",
+        lines += [f"• Gemini topgan (sizga yuborilgan): {ai}",
                   f"OAVlar soni: {len(by_oav)}",
                   f"Tekshirishga (sizga) yuborilgan: {len(to_dm)}",
                   f"Boshqa til/nusxa sifatida tashlangan: {len(alts)}", "",
@@ -1107,11 +1105,27 @@ def alt_line(extra):
 URL_RE = re.compile(r"https?://\S+")
 
 
+TG_HEAD_JUNK = re.compile(r"#\w+|\b\d{1,2}[./]\d{1,2}[./]\d{2,4}\b|[|•·—–]")
+
+
+def tg_title(text):
+    """Telegram post sarlavhasi: "#Axborot24 | 28.11.2026", "📌", "#STATISTIKA" kabi qatorlar o'tkaziladi,
+    kamida 2 so'z va 8 harfli birinchi qator olinadi (topilmasa — birinchi qator)."""
+    lines = [x.strip() for x in (text or "").split("\n") if x.strip()]
+    for line in lines[:6]:
+        core = TG_HEAD_JUNK.sub(" ", line)
+        if len(re.findall(r"[^\W\d_]", core)) >= 8 and len(core.split()) >= 2:
+            return line[:150]
+    return (lines[0] if lines else "")[:150]
+
+
 def problem_reason(r):
     if "news.google." in (r.get("url") or ""):
         return "Google havolasi: asl manzil aniqlanmadi — tekshiring"
     if r.get("kind") == "taxminiy":
         return "Taxminiy moslik — tekshiring"
+    if r.get("kind") == "gemini":
+        return "Gemini topdi (kanalga yuborilmadi): " + (r.get("ai_reason") or "")[:300]
     if r.get("kind") == "shubhali":
         return "Ikkilanadigan holat: yonida boshqa davlat nomi bor — qo'mitamizmi, tekshiring"
     return None

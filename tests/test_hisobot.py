@@ -42,7 +42,7 @@ def test_weekly_lines_counts_and_top(tmp_path, monkeypatch):
     run = _run(tmp_path, RECS, monkeypatch, sent_keys=["a7"])
     text = "\n".join(run.weekly_lines(FRI))
     assert "Kanalga ketgan chiqishlar: <b>4</b>" in text          # a1 a2 a3 a7
-    assert "shundan Gemini topgan: 1" in text
+    assert "Gemini topgan (sizga yuborilgan): 1" in text
     assert "Tekshirishga (sizga) yuborilgan: 1" in text
     assert "Boshqa til/nusxa sifatida tashlangan: 1" in text
     assert "1. kun.uz — 2" in text

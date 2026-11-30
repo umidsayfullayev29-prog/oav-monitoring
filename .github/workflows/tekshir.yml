@@ -45,11 +45,12 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: python tools/send_missed.py "$([ "$MODE" = missed ] && echo send || echo dry)"
       # soxta "ikkilanadigan" topilma — faqat egasining lichkasiga (SINOV)
-      - if: ${{ inputs.mode == 'dm-sinov' }}
+      - if: ${{ startsWith(inputs.mode, 'dm-sinov') }}
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
-        run: python tools/dm_sinov.py
+          MODE: ${{ inputs.mode }}
+        run: python tools/dm_sinov.py "${MODE#dm-sinov}"
       - if: always()
         run: |
           git config user.name "oav-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
