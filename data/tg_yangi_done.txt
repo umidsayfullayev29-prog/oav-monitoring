@@ -18,3 +18,6 @@ aksoncenter/3147
 aksoncenter/3151
 aksoncenter/3154
 aktual_uztv/29314
+bukharainfo/58181
+bukharainfo/58890
+bukharainfo/58899
