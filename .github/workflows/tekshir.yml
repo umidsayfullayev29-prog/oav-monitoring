@@ -29,6 +29,8 @@ jobs:
           MODE: ${{ inputs.mode }}
           ARCHIVE_CHAT: '@statistikaoav'
         run: python tools/tg_yangi_yubor.py "$([ "$MODE" = tg-yangi-yubor ] && echo send || echo dry)"
+      - if: ${{ inputs.mode == 'tg-nomlar' }}
+        run: python tools/tg_nomlar.py
       - if: ${{ inputs.mode == 'tg-yangi-skan' }}
         run: python tools/tg_yangi_skan.py
       - if: ${{ inputs.mode == 'tg-yangi-format' }}
@@ -69,5 +71,5 @@ jobs:
       - if: always()
         run: |
           git config user.name "oav-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in data/review_check.md data/manual_sent.txt data/peek.md data/missed_report.md data/backfill_sent.txt data/tg_yangi_queue.json data/tg_yangi_report.md; do [ -e "$f" ] && git add "$f"; done; git commit -qm "Ko'rib chiqish ro'yxati tekshirildi" || exit 0
+          for f in data/review_check.md data/manual_sent.txt data/peek.md data/missed_report.md data/backfill_sent.txt data/tg_yangi_queue.json data/tg_yangi_report.md data/tg_nomlar.json; do [ -e "$f" ] && git add "$f"; done; git commit -qm "Ko'rib chiqish ro'yxati tekshirildi" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
