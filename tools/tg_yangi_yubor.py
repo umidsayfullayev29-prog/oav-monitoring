@@ -102,11 +102,14 @@ lines += [f"- {r['url']} — {problem_reason(r)}" for r in review]
 print("\n".join(lines[:9]))
 
 if MODE == "send":
+    if not ARCHIVE_CHAT or not os.environ.get("TG_BOT_TOKEN"):
+        sys.exit("XATO: kanal (ARCHIVE_CHAT) yoki token berilmagan — hech narsa yuborilmadi")
     ch = Telegram(os.environ.get("TG_BOT_TOKEN"), ARCHIVE_CHAT)
     n_ok = n_fail = 0
     with (DATA / "backfill_sent.txt").open("a", encoding="utf-8") as f:
         for r in chosen:
-            if ch.send(channel_text(r, r["url"]), silent=True, preview_url=r["url"]):
+            mid = ch.send(channel_text(r, r["url"]), silent=True, preview_url=r["url"])
+            if mid and mid > 0:          # -1 — kanal/token yo'q (haqiqatda yuborilmagan)
                 f.write(r["k"] + "\n")
                 f.flush()
                 n_ok += 1
