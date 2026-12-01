@@ -268,6 +268,15 @@ def _ld_json(soup):
     return out
 
 
+def _link_only(el):
+    """Butunicha havoladan iborat qator: "o'xshash yangiliklar" sarlavhalari ro'yxati, maqola matni emas."""
+    t = el.get_text(" ", strip=True)
+    if len(t) < 15:
+        return False
+    a = " ".join(x.get_text(" ", strip=True) for x in el.find_all("a"))
+    return len(a) >= 0.9 * len(t)
+
+
 def extract_article(html: str):
     soup = BeautifulSoup(html, "lxml")
     ld = _ld_json(soup)
@@ -333,9 +342,10 @@ def extract_article(html: str):
                 break
             node = node.parent
     if best is not None and best_len > 200:
-        body = "\n".join(p.get_text(" ", strip=True) for p in best.find_all(["p", "li", "h2", "h3", "blockquote"]))
+        body = "\n".join(p.get_text(" ", strip=True) for p in best.find_all(["p", "li", "h2", "h3", "blockquote"])
+                         if not _link_only(p))
     else:
-        body = "\n".join(p.get_text(" ", strip=True) for p in soup.find_all("p"))
+        body = "\n".join(p.get_text(" ", strip=True) for p in soup.find_all("p") if not _link_only(p))
     if ld.get("body") and len(ld["body"]) > len(body):
         body = ld["body"]
     body = _cut_tail(_cut_post_nav(_drop_feed_lines(body)))

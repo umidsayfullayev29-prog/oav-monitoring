@@ -44,3 +44,15 @@ def test_cut_tail_related_list():
     # boshidagi "Поделиться" tugmasi maqolani kesmaydi
     top = "Поделиться\n" + "Миллий статистика қўмитаси маълумотларига кўра ... " * 10
     assert web._cut_tail(top) == top
+
+
+def test_related_link_lines_dropped():
+    from monitor import web
+    rel = "".join(f'<li><a href="/n{i}">В Узбекистане завершилась перепись бизнеса номер {i}</a></li>' for i in range(5))
+    html = ('<html><body><h1>Заголовок</h1><div class="article-content"><ul>' + rel + '</ul>'
+            + '<p>' + 'В Узбекистане ограничили доступ примерно к 80 сайтам с рекламой. ' * 5 + '</p>'
+            + '<p>Как сообщили в комитете, проверки продолжатся, а <a href="/x">ссылка</a> внутри текста остаётся.</p>'
+            + '<ul>' + rel + '</ul></div></body></html>')
+    t = web.extract_article(html)["text"]
+    assert "перепись бизнеса" not in t
+    assert "ограничили доступ" in t and "ссылка" in t
