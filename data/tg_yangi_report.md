@@ -1,6 +1,6 @@
 # Yangi formatdagi Telegram postlari — 1-noyabrdan (orqaga)
 
-Tayyorlandi: 01.12.2026 08:42. Topilgan: 18.
+Tayyorlandi: 01.12.2026 08:58. Topilgan: 18.
 
 - Kanalga yuboriladi: **15**
 - Asosiy monitoring oldin topgan (havola/sarlavha): 3
