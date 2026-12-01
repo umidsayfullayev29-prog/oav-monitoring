@@ -30,3 +30,17 @@ def test_marker_at_start_not_cut():
     # belgi matn boshida bo'lsa (200 belgidan oldin) — matn o'chirilmaydi
     t = "Shu postdan oldin " + BODY
     assert web._cut_post_nav(t) == t
+
+
+def test_cut_tail_related_list():
+    """01.12: spot.uz — maqola tagidagi boshqa maqolalar ro'yxati ("... — Нацкомстат") matnga qo'shilmasin."""
+    from monitor import web
+    body = ("В Новом Ташкенте инвесторы заключили соглашения по проектам на $5,5 млрд. " * 6 + "\n"
+            "Ранее Spot писал, по какой цене предлагают квартиры.\n275\nКомментарии\nПоделиться\n\n"
+            "Узбекистан не экспортировал золото три месяца подряд — Нацкомстат\n"
+            "Узбекистанцам предложили работу в общепите Японии")
+    out = web._cut_tail(body)
+    assert "Нацкомстат" not in out and out.endswith("275")
+    # boshidagi "Поделиться" tugmasi maqolani kesmaydi
+    top = "Поделиться\n" + "Миллий статистика қўмитаси маълумотларига кўра ... " * 10
+    assert web._cut_tail(top) == top
