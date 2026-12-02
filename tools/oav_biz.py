@@ -29,6 +29,13 @@ for i, (u, t) in enumerate(want[:40], 1):
         if r.content[:4] == b"%PDF":
             doc = fitz.open(stream=r.content, filetype="pdf")
             txt = "\n".join(p.get_text() for p in doc)
+            rows = []
+            for pg in doc:
+                for tb in pg.find_tables().tables:
+                    for row in tb.extract():
+                        rows.append([(c or "").replace("\n", " ").strip() for c in row])
+            import json as _j
+            (out / f"{i:02d}.json").write_text(_j.dumps({"url": u, "rows": rows}, ensure_ascii=False), "utf-8")
         else:
             txt = f"[PDF emas: {r.headers.get('content-type')}] {len(r.content)}"
         (out / f"{i:02d}.txt").write_text(f"{u}\t{t}\n\n{txt}", "utf-8")
