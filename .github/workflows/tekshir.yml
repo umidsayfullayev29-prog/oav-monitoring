@@ -39,6 +39,10 @@ jobs:
           MODE: ${{ inputs.mode }}
           ARCHIVE_CHAT: '@statistikaoav'
         run: python tools/tg_yangi_yubor.py "$([ "$MODE" = tg-yangi-yubor ] && echo send || echo dry)"
+      - if: ${{ startsWith(inputs.mode, 'tushgan') }}
+        run: python tools/tushgan.py ${MODE#tushgan:}
+        env:
+          MODE: ${{ inputs.mode }}
       - if: ${{ inputs.mode == 'tg-nomlar' }}
         run: python tools/tg_nomlar.py
       - if: ${{ inputs.mode == 'tg-yangi-skan' }}
