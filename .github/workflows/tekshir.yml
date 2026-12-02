@@ -22,6 +22,8 @@ jobs:
         run: python tools/peek_tg.py "${MODE#peek:}"
         env:
           MODE: ${{ inputs.mode }}
+      - if: ${{ inputs.mode == 'oav-biz' }}
+        run: pip install -q pymupdf==1.26.5 && PYTHONPATH=. python tools/oav_biz.py
       - if: ${{ startsWith(inputs.mode, 'sana:') }}
         run: PYTHONPATH=. python tools/sana_top.py ${MODE#sana:}
         env:
@@ -79,5 +81,5 @@ jobs:
       - if: always()
         run: |
           git config user.name "oav-bot"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in data/review_check.md data/manual_sent.txt data/peek.md data/missed_report.md data/backfill_sent.txt data/tg_yangi_queue.json data/tg_yangi_report.md data/tg_nomlar.json data/oy_*.jsonl; do [ -e "$f" ] && git add "$f"; done; git commit -qm "Ko'rib chiqish ro'yxati tekshirildi" || exit 0
+          for f in data/review_check.md data/manual_sent.txt data/peek.md data/missed_report.md data/backfill_sent.txt data/tg_yangi_queue.json data/tg_yangi_report.md data/tg_nomlar.json data/oy_*.jsonl data/oav_biz; do [ -e "$f" ] && git add "$f"; done; git commit -qm "Ko'rib chiqish ro'yxati tekshirildi" || exit 0
           for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 5; done
