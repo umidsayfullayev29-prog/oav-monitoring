@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 from monitor import web
 import requests
 
-URL = "https://stat.uz/uz/matbuot-markazi/oav-biz-haqimizda"
+URL = sys.argv[1] if len(sys.argv) > 1 else "https://stat.uz/uz/matbuot-markazi/oav-biz-haqimizda/66720-2026-yil-uchun"
 out = Path("data/oav_biz"); out.mkdir(parents=True, exist_ok=True)
 _, html = web.fetch(URL, 30)
 Path(out / "page.html").write_text(html or "", "utf-8")
@@ -17,13 +17,13 @@ links = []
 for a in soup.select("a[href]"):
     h = a["href"]
     t = a.get_text(" ", strip=True)
-    if re.search(r"\.(pdf|docx?|xlsx?)($|\?)|/download|/file|uploads|media", h, re.I):
+    if re.search(r"\.(pdf|docx?|xlsx?)($|\?)", h, re.I) and "call-center" not in h and "qollanma" not in h:
         links.append((urljoin(URL, h), t))
 (out / "links.txt").write_text("\n".join(f"{u}\t{t}" for u, t in links), "utf-8")
 print(len(links))
 want = [l for l in links if re.search(r"2026", l[0] + " " + l[1])] or links
 import fitz
-for i, (u, t) in enumerate(want[:30], 1):
+for i, (u, t) in enumerate(want[:40], 1):
     try:
         r = requests.get(u, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
         if r.content[:4] == b"%PDF":
