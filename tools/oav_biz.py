@@ -14,8 +14,8 @@ _, html = web.fetch(URL, 30)
 Path(out / "page.html").write_text(html or "", "utf-8")
 soup = BeautifulSoup(html or "", "lxml")
 links = []
-for a in soup.select("a[href]"):
-    h = a["href"]
+for a in soup.select("a[href], iframe[src]"):
+    h = a.get("href") or a.get("src")
     t = a.get_text(" ", strip=True)
     if re.search(r"\.(pdf|docx?|xlsx?)($|\?)", h, re.I) and "call-center" not in h and "qollanma" not in h:
         links.append((urljoin(URL, h), t))
