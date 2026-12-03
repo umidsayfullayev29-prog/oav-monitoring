@@ -766,7 +766,9 @@ class Run:
         recheck = self.meta.get("run_no", 0) % 50 == 0
         chans += sorted(filtered)
         # 5000+ obunachi talabi hamma kanallarga (asosiy ro'yxatga ham) qo'llanadi
-        small = {c for c in chans if c in subs and subs[c] is not None and subs[c] < min_subs and not recheck}
+        always = set(norm_c(self.src.get("telegram_channels_min_istisno")))
+        small = {c for c in chans if c in subs and subs[c] is not None and subs[c] < min_subs and not recheck
+                 and c not in always}
         chans = [c for c in chans if c not in small]
         chans = [c for c in chans if c not in EXCLUDE_TG]
         if getattr(self, "tg_shard", None):
@@ -788,7 +790,7 @@ class Run:
                 continue
             n_subs = web.tg_subscribers(res[1])
             subs[c] = n_subs
-            if n_subs is not None and n_subs < min_subs:
+            if n_subs is not None and n_subs < min_subs and c not in always:
                 continue
             posts = web.parse_tg(res[1])
             # Faol kanal: sahifadagi postlarning hammasi yangi bo'lsa, orada qolib ketganlari bor —
