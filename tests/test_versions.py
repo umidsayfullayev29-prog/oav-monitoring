@@ -174,3 +174,15 @@ def test_gazeta_different_slug_is_different_article():
              title="Дефицит кормов и цены на мясо")
     assert not ver.same_story(a, b)
     assert ver.same_story(b, c)          # bir maqolaning til versiyalari birga qoladi
+
+
+def test_tg_outlet_fixed_owner_and_lang_subdomain():
+    from monitor import versions as v
+    r = _run({})
+    r.src = {"telegram_kanal_nashr": {"kazinformuzbek": "oz.inform.kz"}}
+    assert r.tg_outlet("kazinformuzbek") == "inform.kz"
+    site = rec("https://oz.inform.kz/news/ozbekiston-tashqi-savdo-aylanmasi-73-2-mlrd/", "Ўзбекистоннинг ташқи савдо айланмаси 10 ойда 73,2 млрд долларга етди")
+    tg = rec("https://t.me/kazinformuzbek/39853", "Ўзбекистоннинг ташқи савдо айланмаси 10 ойда 73,2 млрд долларга етди")
+    tg["outlet"] = r.tg_outlet("kazinformuzbek")
+    assert v.outlet(site) == v.outlet(tg) == "inform.kz"
+    assert v.same_story(site, tg)

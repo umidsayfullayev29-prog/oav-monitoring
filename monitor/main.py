@@ -889,7 +889,14 @@ class Run:
         return d in self.site_domains and not (d == "stat.uz" or d.endswith(".stat.uz"))
 
     def tg_outlet(self, chan):
-        """Kanal biror saytning rasmiy kanali bo'lsa — o'sha sayt domeni, aks holda t.me/<kanal>."""
+        """Kanal biror saytning rasmiy kanali bo'lsa — o'sha sayt domeni, aks holda t.me/<kanal>.
+        Domen til subdomenisiz qaytadi (oz.inform.kz -> inform.kz), sayt yozuvlari bilan bir xil bo'lishi uchun."""
+        key = lambda d: ver.site_key("https://" + d)
+        # Egasi aniq ko'rsatilgan kanallar (sources.yml: telegram_kanal_nashr)
+        fixed = {str(k).strip().lstrip("@").lower(): str(v).strip().lower()
+                 for k, v in ((getattr(self, "src", None) or {}).get("telegram_kanal_nashr") or {}).items()}
+        if chan.lower() in fixed:
+            return key(fixed[chan.lower()])
         lk = {d: n for d, n in self.meta.get("tg_links", {}).get(chan, {}).items() if not d.startswith("t.me")}
         tot = sum(lk.values())
         if lk and tot >= 5:
@@ -897,7 +904,7 @@ class Run:
             # faqat ro'yxatdagi yangilik sayti; qo'mita saytlari (census.stat.uz, stat.uz ...), instagram,
             # facebook kabilar kanal egasi emas — aks holda turli kanallar bitta nashr bo'lib qoladi
             if n / tot >= 0.7 and self._news_site(d):
-                return d
+                return key(d)
         # nomidan, faqat aniq mos kelsa: kursivuz -> kursiv.media, zamonuz -> zamon.uz
         # ("daryouz_dunyo_yangiliklar" kabi boshqa kanallar mos kelmaydi)
         name = re.sub(r"[^a-z0-9]", "", chan.lower())
@@ -908,7 +915,7 @@ class Run:
             stem = parts[1] if parts[0] in ("uz", "oz", "ru", "en") and len(parts) > 2 else parts[0]
             stem = re.sub(r"[^a-z0-9]", "", stem)
             if len(stem) >= 4 and re.fullmatch(stem + r"(uz|ru|uzb|en|eng|official|news|media|rasmiy)?", name):
-                return d
+                return key(d)
         return f"t.me/{chan}"
 
     def check_article(self, c):
