@@ -16,7 +16,10 @@ with sent_p.open("a") as f:
         if it.get("date"):
             y, m, d = it["date"].split("-")
             lines.append(f"🗓 {d}.{m}.{y}")
-        if ch.send("\n".join(lines), silent=True, preview_url=it["url"]):
+        mid = ch.send("\n".join(lines), silent=True, preview_url=it["url"])
+        if isinstance(mid, int) and mid > 0:    # faqat haqiqatan yuborilgani belgilanadi
             f.write(it["url"] + "\n"); f.flush()
             print("OK", it["url"])
+        else:
+            print("YUBORILMADI", it["url"])
         time.sleep(3.2)
