@@ -1230,6 +1230,9 @@ class Run:
                     continue
                 if (r.get("found_at") or "").startswith(today):
                     day_recs.append(r)
+        day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
+        have = {(r.get("url") or "").lower().rstrip("/") for r in day_recs}
+        day_recs += [q for q in self.extra_sent(day0, now) if q["url"].lower().rstrip("/") not in have]
         by_src = {}
         for r in day_recs:
             by_src[r["source"]] = by_src.get(r["source"], 0) + 1
@@ -1254,6 +1257,25 @@ class Run:
         else:
             log.warning("Haftalik hisobot yuborilmadi — keyingi tekshiruvda qayta urinadi")
 
+    def extra_sent(self, start, end):
+        """Monitoringdan tashqari kanalga yuborilganlar (data/qolda.jsonl): qo'lda va orqaga sanab."""
+        out, f = [], DATA / "qolda.jsonl"
+        if not f.exists():
+            return out
+        for line in f.read_text("utf-8").splitlines():
+            try:
+                q = json.loads(line)
+                t = dt.datetime.fromisoformat(q.get("sent_at") or "")
+            except (json.JSONDecodeError, ValueError):
+                continue
+            t = t.astimezone(TZ) if t.tzinfo else t.replace(tzinfo=TZ)
+            if start <= t <= end:
+                host = web.host_of(q["url"])
+                src = "t.me/" + q["url"].split("t.me/")[1].split("/")[0] if host == "t.me" else host
+                out.append({"url": q["url"], "title": q.get("title", ""), "source": src,
+                            "layer": q.get("via") or "qo'lda", "found_at": q.get("sent_at")})
+        return out
+
     def weekly_lines(self, now=None):
         now = now or NOW
         start = now - dt.timedelta(days=7)
@@ -1276,6 +1298,11 @@ class Run:
                     seen.add(r.get("k"))
                     recs.append(r)
         to_channel = [r for r in recs if (not r.get("alt_of") and not problem_reason(r)) or r.get("k") in later_sent]
+        # Monitoringdan tashqari kanalga yuborilganlar (qo'lda, orqaga sanab) — data/qolda.jsonl
+        have = {(r.get("url") or "").lower().rstrip("/") for r in to_channel}
+        for q in self.extra_sent(start, now):
+            if q["url"].lower().rstrip("/") not in have:
+                to_channel.append(q)
         to_dm = [r for r in recs if not r.get("alt_of") and problem_reason(r) and r.get("k") not in later_sent]
         alts = [r for r in recs if r.get("alt_of") and r.get("k") not in later_sent]
         layers, by_oav = {}, {}
@@ -1283,7 +1310,9 @@ class Run:
             layers[r.get("layer") or "?"] = layers.get(r.get("layer") or "?", 0) + 1
             o = ver.outlet(r)
             by_oav[o] = by_oav.get(o, 0) + 1
-        ai = sum(1 for r in recs if not r.get("alt_of") and str(r.get("keyword", "")).startswith("AI:"))
+        is_ai = lambda r: str(r.get("keyword", "")).startswith("AI:")
+        ai = sum(1 for r in recs if not r.get("alt_of") and is_ai(r))
+        ai_dm = sum(1 for r in to_dm if is_ai(r))
         top = sorted(by_oav.items(), key=lambda x: (-x[1], x[0]))[:20]
         shown = max(start, first) if first else start
         ts = sorted(t for t in set(self.meta.get("run_log", [])) if t >= start.timestamp())
@@ -1292,9 +1321,9 @@ class Run:
                  f"Kanalga ketgan chiqishlar: <b>{len(to_channel)}</b>"]
         if layers:
             lines.append("• " + ", ".join(f"{html.escape(k)}: {v}" for k, v in sorted(layers.items(), key=lambda x: -x[1])))
-        lines += [f"• Gemini topgan (sizga yuborilgan): {ai}",
-                  f"OAVlar soni: {len(by_oav)}",
+        lines += [f"OAVlar soni: {len(by_oav)}",
                   f"Tekshirishga (sizga) yuborilgan: {len(to_dm)}",
+                  f"Gemini topgan: {ai} (shundan sizga yuborilgan: {ai_dm})",
                   f"Boshqa til/nusxa sifatida tashlangan: {len(alts)}", "",
                   "<b>OAVlar kesimida top 20:</b>"]
         lines += [f"{i}. {html.escape(o)} — {n}" for i, (o, n) in enumerate(top, 1)] or ["—"]

@@ -112,6 +112,10 @@ if MODE == "send":
             if mid and mid > 0:          # -1 — kanal/token yo'q (haqiqatda yuborilmagan)
                 f.write(r["k"] + "\n")
                 f.flush()
+                with (DATA / "qolda.jsonl").open("a", encoding="utf-8") as q:
+                    q.write(json.dumps({"url": r["url"], "title": r.get("title", ""), "date": (r.get("date") or "")[:10],
+                                        "sent_at": NOW.isoformat(timespec="seconds"), "via": "orqaga (yangi format)",
+                                        "k": r["k"]}, ensure_ascii=False) + "\n")
                 n_ok += 1
             else:
                 n_fail += 1

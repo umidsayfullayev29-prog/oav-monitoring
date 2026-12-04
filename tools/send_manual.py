@@ -1,8 +1,10 @@
 """data/manual_send.json dagi qo'lda tasdiqlangan topilmalarni arxiv kanaliga yuborish (bir marta)."""
 import os, sys, json, time, html
+import datetime as dt
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from monitor.telegram import Telegram
+DATA = Path(__file__).resolve().parent.parent / "data"
 ROOT = Path(__file__).resolve().parent.parent
 items = json.loads((ROOT / "data/manual_send.json").read_text("utf-8"))
 sent_p = ROOT / "data/manual_sent.txt"
@@ -20,6 +22,10 @@ with sent_p.open("a") as f:
         if isinstance(mid, int) and mid > 0:    # faqat haqiqatan yuborilgani belgilanadi
             f.write(it["url"] + "\n"); f.flush()
             print("OK", it["url"])
+            with (DATA / "qolda.jsonl").open("a", encoding="utf-8") as q:
+                q.write(json.dumps({"url": it["url"], "title": it.get("title", ""), "date": it.get("date"),
+                                    "sent_at": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                                    "via": "qo'lda"}, ensure_ascii=False) + "\n")
         else:
             print("YUBORILMADI", it["url"])
         time.sleep(3.2)

@@ -42,7 +42,7 @@ def test_weekly_lines_counts_and_top(tmp_path, monkeypatch):
     run = _run(tmp_path, RECS, monkeypatch, sent_keys=["a7"])
     text = "\n".join(run.weekly_lines(FRI))
     assert "Kanalga ketgan chiqishlar: <b>4</b>" in text          # a1 a2 a3 a7
-    assert "Gemini topgan (sizga yuborilgan): 1" in text
+    assert "Gemini topgan: 1 (shundan sizga yuborilgan: 0)" in text
     assert "Tekshirishga (sizga) yuborilgan: 1" in text
     assert "Boshqa til/nusxa sifatida tashlangan: 1" in text
     assert "1. kun.uz — 2" in text
@@ -105,3 +105,19 @@ def test_webhook_conflict_warns_once(tmp_path, monkeypatch):
     run.handle_commands(tg)
     run.handle_commands(tg)
     assert len(tg.sent) == 1 and "webhook" in tg.sent[0]
+
+
+def test_weekly_includes_extra_sent(tmp_path, monkeypatch):
+    import datetime as dt, json
+    from monitor import main
+    monkeypatch.setattr(main, "DATA", tmp_path)
+    (tmp_path / "qolda.jsonl").write_text("\n".join(json.dumps(x) for x in [
+        {"url": "https://repost.uz/a-chego-takoy-spad", "sent_at": "2026-12-04T06:06:51+00:00", "via": "qo'lda"},
+        {"url": "https://t.me/kazinformuzbek/39853", "sent_at": "2026-12-03T04:35:20+00:00", "via": "qo'lda"},
+        {"url": "https://old.uz/x", "sent_at": "2026-11-01T00:00:00+00:00", "via": "qo'lda"}]), "utf-8")
+    r = main.Run.__new__(main.Run)
+    r.found_path, r.meta = tmp_path / "found.jsonl", {}
+    now = dt.datetime(2026, 12, 4, 18, 0, tzinfo=main.TZ)
+    txt = "\n".join(r.weekly_lines(now))
+    assert "Kanalga ketgan chiqishlar: <b>2</b>" in txt
+    assert "repost.uz — 1" in txt and "t.me/kazinformuzbek — 1" in txt
