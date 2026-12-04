@@ -30,6 +30,17 @@ rows, unread = [], 0
 chans = [c.strip().lstrip("@").lower() for c in (src.get("telegram_channels") or []) + (src.get("telegram_channels_filtered") or [])]
 chans = sorted(set(chans) - EXCLUDE_TG)
 
+SUBS = {}
+
+
+def _subs(h):
+    m = re.search(r'<span class="counter_value">([\d.,]+)([KM]?)</span>\s*<span class="counter_type">(?:subscribers|obunachi|подписчик)', h)
+    if not m:
+        return None
+    n = float(m.group(1).replace(",", "."))
+    return int(n * {"K": 1e3, "M": 1e6}.get(m.group(2), 1))
+
+
 def chan_posts(c):
     out, url = [], f"https://t.me/s/{c}"
     for _ in range(6):
@@ -37,6 +48,8 @@ def chan_posts(c):
             _, h = web.fetch(url, 15)
         except Exception:  # noqa
             break
+        if c not in SUBS:
+            SUBS[c] = _subs(h)
         ps = web.parse_tg(h)
         if not ps:
             break
@@ -65,6 +78,8 @@ with cf.ThreadPoolExecutor(16) as ex:
                 continue
             m = kw.match(text, title=tg_title(text), local=True)
             why = "mos kelmadi" if not m else ("shubhali (lichkaga)" if m[0] == "shubhali" else m[0] + " — lekin kanalda yo'q")
+            n = SUBS.get(c)
+            why += f" | obunachi: {n if n is not None else '?'}" + (" (<5000)" if n is not None and n < 5000 else "")
             rows.append(("Telegram", p["date"], u, tg_title(text)[:110], why, snippet(text, m0.start(), m0.end(), 110)))
 
 QUERIES = [("\"Milliy statistika qo'mitasi\"", "uz"), ("\"Миллий статистика қўмитаси\"", "uz"),
