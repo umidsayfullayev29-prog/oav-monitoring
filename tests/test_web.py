@@ -56,3 +56,40 @@ def test_related_link_lines_dropped():
     t = web.extract_article(html)["text"]
     assert "перепись бизнеса" not in t
     assert "ограничили доступ" in t and "ссылка" in t
+
+
+def test_short_slug_only_when_enabled():
+    from monitor import web
+    u = "https://repost.uz/a-chego-takoy-spad"
+    assert not web.looks_like_article(u)
+    assert web.looks_like_article(u, short_slug=True)
+    assert not web.looks_like_article("https://repost.uz/o-nas", short_slug=True)
+
+
+def test_br_text_fallback():
+    from monitor import web
+    txt = "<br>".join(["Узбекистан почти не продавал золото за рубеж в сентябре и октябре."] * 4
+                      + ["По данным Национального комитета по статистике, экспорт золота составил 5,2 млрд долларов."])
+    html = f'<html><body><h1>Золото</h1><div class="nav"><a href="/">Главная</a></div><div class="full">{txt}</div></body></html>'
+    t = web.extract_article(html)["text"]
+    assert "Национального комитета по статистике" in t
+
+
+def test_paywalled_stat_article_goes_to_dm(monkeypatch):
+    from monitor import main
+    import yaml
+    from pathlib import Path
+    r = main.Run.__new__(main.Run)
+    r.kw = main.Matcher(yaml.safe_load(Path("config/keywords.yml").read_text("utf-8")))
+    r.checked, r.site_domains, got = {}, {"trend.az"}, []
+    monkeypatch.setattr(r, "add_found", lambda **k: got.append(k), raising=False)
+    art = {"title": "Uzbekistan's trade services rise 17.7% to about $22.22 billion", "desc": "BAKU, December 3.",
+           "text": "Trend Premium Get full access to Premium coverage of energy, business and regional politics.",
+           "date": None, "image": "", "final": "https://www.trend.az/casia/uzbekistan/4253506.html"}
+    c = {"url": art["final"], "source": "trend.az", "layer": "sayt", "baseline": False}
+    r.handle_article(c, art)
+    assert got and got[0]["kind"] == "shubhali"
+    got.clear()
+    art2 = dict(art, title="Azerbaijan and Uzbekistan discuss strategic alliance")
+    r.handle_article(c, art2)
+    assert not got

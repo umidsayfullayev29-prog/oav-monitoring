@@ -122,7 +122,7 @@ SKIP_PATH = re.compile(
     r"video-category|photo-category|subscribe|user|profile|amp)(/|$)", re.I)
 
 
-def looks_like_article(url: str) -> bool:
+def looks_like_article(url: str, short_slug: bool = False) -> bool:
     p = up.urlsplit(url)
     path = p.path
     if SKIP_EXT.search(path) or SKIP_PATH.search(path):
@@ -137,10 +137,13 @@ def looks_like_article(url: str) -> bool:
         return True
     if len(segs) == 1 and (len(last) >= 30 and last.count("-") >= 3):
         return True
+    # Maqolalari qisqa nomli saytlar (repost.uz/a-chego-takoy-spad): sources.yml'da qisqa_slug: true
+    if short_slug and len(segs) == 1 and len(last) >= 10 and last.count("-") >= 2:
+        return True
     return False
 
 
-def extract_links(html: str, base_url: str, domain: str):
+def extract_links(html: str, base_url: str, domain: str, short_slug: bool = False):
     """Sahifadagi maqola havolalari: [(url, anchor_text)], va RSS havolalari."""
     soup = BeautifulSoup(html, "lxml")
     feeds = []
@@ -156,7 +159,7 @@ def extract_links(html: str, base_url: str, domain: str):
         url = up.urljoin(base_url, href)
         if not url.startswith("http") or not same_site(url, domain):
             continue
-        if not looks_like_article(url):
+        if not looks_like_article(url, short_slug):
             continue
         n = norm_url(url)
         if n in seen:
@@ -346,6 +349,16 @@ def extract_article(html: str):
                          if not _link_only(p))
     else:
         body = "\n".join(p.get_text(" ", strip=True) for p in soup.find_all("p") if not _link_only(p))
+    if len(body) < 200:
+        # Matni <p> ichida emas, <br> bilan yozilgan saytlar (podrobno.uz ba'zi sahifalari):
+        # o'z matni (bevosita ichidagi matn bo'laklari) eng ko'p bo'lgan blok olinadi.
+        own_best, own_len = None, 0
+        for el in soup.find_all(["div", "article", "section", "td"]):
+            ln = sum(len(str(x).strip()) for x in el.find_all(string=True, recursive=False))
+            if ln > own_len:
+                own_best, own_len = el, ln
+        if own_best is not None and own_len > 300:
+            body = "\n".join(x for x in own_best.get_text("\n", strip=True).split("\n") if x.strip())
     if ld.get("body") and len(ld["body"]) > len(body):
         body = ld["body"]
     body = _cut_tail(_cut_post_nav(_drop_feed_lines(body)))

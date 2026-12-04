@@ -142,6 +142,12 @@ def title_key(title: str) -> str:
     return h(" ".join(t.split()[:14])) if len(t) > 15 else ""
 
 
+PAYWALL = re.compile(r"Trend Premium|Get full access to Premium coverage", re.I)
+UZ_STAT_TITLE = re.compile(r"(Uzbekistan|Узбекистан|O.zbekiston|Ўзбекистон).*(\d[\d.,]*\s*%|\$\s*\d|\d[\d.,]*\s*(M|B|bln|mln|"
+                          r"млн|млрд|billion|million|trillion|tons)\b|Jan-|January)|(\d[\d.,]*\s*%|\$\d).*"
+                          r"(Uzbekistan|Узбекистан)", re.I)
+
+
 class Run:
     def __init__(self):
         self.kw = Matcher(yaml.safe_load((ROOT / "config/keywords.yml").read_text("utf-8")))
@@ -402,7 +408,7 @@ class Run:
             final, text = res
             if kind == "page":
                 page_ok += 1
-                links, feeds = web.extract_links(text, final, domain)
+                links, feeds = web.extract_links(text, final, domain, bool(site.get("qisqa_slug")))
                 feeds_found.update(x for x in feeds if "comment" not in x.lower())
                 for lu, anchor in links:
                     cands.setdefault(web.norm_url(lu), {"url": lu, "title": anchor, "date": None})
@@ -944,6 +950,10 @@ class Run:
         full = "\n".join(x for x in (title, art.get("desc") or c.get("desc") or "", art["text"]) if x)
         trusted = c["source"].endswith(".uz") or c["source"] in self.site_domains
         m = self.kw.match(full, title=title, trusted=trusted, local=c["source"].endswith(".uz"))
+        if not m and PAYWALL.search(art["text"] or "") and UZ_STAT_TITLE.search(title):
+            # Yopiq (pullik) maqola: matni ko'rinmaydi, lekin sarlavhasi O'zbekiston statistikasi haqida —
+            # qo'mita ma'lumoti bo'lishi mumkin, lichkaga "ikkilanadigan" bo'lib boradi.
+            m = ("shubhali", "yopiq maqola (pullik), sarlavha: statistika", 0, len(title))
         if m:
             kind, kwd, a, b = m
             self.add_found(url=art.get("final") or c["url"], title=title, source=c["source"], keyword=kwd,

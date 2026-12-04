@@ -87,7 +87,7 @@ sites:
   - {domain: uzreport.news, pages: ['/']}
   - {domain: darakchi.uz, pages: ['/']}
   - {domain: hook.report, pages: ['/']}
-  - {domain: repost.uz, pages: ['/']}
+  - {domain: repost.uz, pages: ['/'], qisqa_slug: true}
   - {domain: uz24.uz, pages: ['/']}
   - {domain: xs.uz, pages: ['/uz', '/ru']}
   - {domain: norma.uz, pages: ['/']}
