@@ -62,6 +62,10 @@ jobs:
           MODE: ${{ inputs.mode }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: python tools/peek_ai.py "${MODE#ai:}"
+      - if: ${{ startsWith(inputs.mode, 'nega:') }}
+        run: python tools/nega.py ${MODE#nega:}
+        env:
+          MODE: ${{ inputs.mode }}
       - if: ${{ inputs.mode == 'yubor-tayyorla' }}
         run: pip install -q googlenewsdecoder && python tools/yubor_tayyorla.py
       - if: ${{ inputs.mode == 'send' }}
