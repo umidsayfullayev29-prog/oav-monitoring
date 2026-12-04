@@ -1314,3 +1314,15 @@ telegram_channels_filtered:
 # Bitta ishga tushishda bir saytdan nechta YANGI maqolaning to'liq matni
 # tekshiriladi (ko'paytirsangiz sekinlashadi).
 max_new_articles_per_site: 40
+
+# Haftalik hisobotda top 20 dan tashqari HAR DOIM ko'rsatiladigan OAVlar (0 ta bo'lsa ham).
+# Sayt va o'z Telegram kanallaridagi chiqishlar birga sanaladi.
+haftalik_asosiy:
+  - {nom: Gazeta.uz, hostlar: [gazeta.uz], kanallar: [gazetauz, gazetauz_uzb, gazetauz_ozb]}
+  - {nom: Kun.uz, hostlar: [kun.uz], kanallar: [kunuz, kunuzofficial, kunuzru]}
+  - {nom: Daryo.uz, hostlar: [daryo.uz], kanallar: [daryo, daryo_kirill]}
+  - {nom: Vaqt.uz, hostlar: [vaqt.uz], kanallar: [vaqtuz_rasmiy, vaqtuz]}
+  - {nom: UzDaily.uz, hostlar: [uzdaily.uz], kanallar: [uzdailyuz, uzdaily]}
+  - {nom: Aniq.uz, hostlar: [aniq.uz], kanallar: [aniquz]}
+  - {nom: Kursiv Uzbekistan, hostlar: [uz.kursiv.media], kanallar: [kursivuz, kursivmediauz, kursiv_uz_ru]}
+  - {nom: Sputnik Uzbekistan, hostlar: [sputniknews.uz, uz.sputniknews.ru], kanallar: [sputnikuzbek, sputnikuzbekistan]}

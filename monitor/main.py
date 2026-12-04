@@ -1248,7 +1248,8 @@ class Run:
         """Har juma 18:00 dan keyingi birinchi tekshiruvda: oxirgi 7 kun — umumiy va OAVlar kesimida top 20."""
         now = now or NOW
         today = now.strftime("%Y-%m-%d")
-        if now.weekday() != 4 or now.hour < 18 or self.meta.get("weekly_day") == today:
+        force = os.environ.get("FORCE_WEEKLY") == "1"      # qo'lda (workflow_dispatch) qayta yuborish
+        if not force and (now.weekday() != 4 or now.hour < 18 or self.meta.get("weekly_day") == today):
             return
         tg = Telegram(os.environ.get("TG_BOT_TOKEN"), os.environ.get("TG_CHAT_ID"))
         if tg.send("\n".join(self.weekly_lines(now)), silent=False, preview=False):
@@ -1256,6 +1257,24 @@ class Run:
             log.info("Haftalik hisobot yuborildi")
         else:
             log.warning("Haftalik hisobot yuborilmadi — keyingi tekshiruvda qayta urinadi")
+
+    def main_outlets_line(self, recs):
+        """sources.yml: haftalik_asosiy — har hafta ko'rsatiladigan OAVlar (0 ta bo'lsa ham)."""
+        src = getattr(self, "src", None) or yaml.safe_load((ROOT / "config/sources.yml").read_text("utf-8"))
+        parts = []
+        for o in src.get("haftalik_asosiy") or []:
+            hosts = [x.lower() for x in o.get("hostlar") or []]
+            chans = {x.lower() for x in o.get("kanallar") or []}
+            n = 0
+            for r in recs:
+                hst = web.host_of(r.get("url") or "")
+                if hst == "t.me":
+                    if r["url"].split("t.me/")[1].split("/")[0].lower() in chans:
+                        n += 1
+                elif any(hst == x or hst.endswith("." + x) for x in hosts):
+                    n += 1
+            parts.append(f"“{o['nom']}” сайтида {n} та")
+        return ", ".join(parts)
 
     def extra_sent(self, start, end):
         """Monitoringdan tashqari kanalga yuborilganlar (data/qolda.jsonl): qo'lda va orqaga sanab."""
@@ -1327,6 +1346,9 @@ class Run:
                   f"Boshqa til/nusxa sifatida tashlangan: {len(alts)}", "",
                   "<b>OAVlar kesimida top 20:</b>"]
         lines += [f"{i}. {html.escape(o)} — {n}" for i, (o, n) in enumerate(top, 1)] or ["—"]
+        main_line = self.main_outlets_line(to_channel)
+        if main_line:
+            lines += ["", "<b>Asosiy OAVlar:</b>", html.escape(main_line)]
         if ts:
             g = f", eng uzoq tanaffus: {gap // 3600} soat {gap % 3600 // 60} daq" if gap else ""
             lines += ["", f"Tekshiruvlar ({dt.datetime.fromtimestamp(ts[0], TZ).strftime('%d.%m %H:%M')} dan): {len(ts)} ta{g}"]

@@ -5,6 +5,11 @@ on:
     # Har 15 daqiqada (repo ochiq — GitHub daqiqalari cheklanmagan).
     - cron: '5,20,35,50 * * * *'
   workflow_dispatch:
+    inputs:
+      haftalik:
+        description: "Haftalik hisobotni hozir qayta yuborish"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,6 +47,7 @@ jobs:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
           ARCHIVE_CHAT: '@statistikaoav'
+          FORCE_WEEKLY: ${{ inputs.haftalik && '1' || '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           # yangi formatdagi Telegram postlari uchun (alohida sessiya — gazetaniki emas)
           TG_API_ID: ${{ secrets.TG_API_ID }}
