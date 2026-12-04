@@ -30,6 +30,21 @@ for url in sys.argv[1:]:
         a = web.extract_article(h)
         t = a.get("text", "")
         print(f"  matn uzunligi: {len(t)}, sarlavha: {a.get('title')!r}, sana: {a.get('date')}")
+        print("  desc:", (a.get("desc") or "")[:300])
+        if len(t) < 300:
+            from bs4 import BeautifulSoup
+            soup = BeautifulSoup(h, "lxml")
+            print("  <p> soni:", len(soup.find_all("p")), "| HTML uzunligi:", len(h))
+            boxes = []
+            for el in soup.find_all(["article", "div", "section", "main"]):
+                tl = sum(len(p.get_text(" ", strip=True)) for p in el.find_all("p", recursive=False))
+                if tl > 150:
+                    boxes.append((tl, el.name, " ".join(el.get("class") or []), el.get("id")))
+            for b in sorted(boxes, reverse=True)[:6]:
+                print("   ", b)
+            body = soup.get_text(" ", strip=True)
+            i = body.find("комитет")
+            print("  sahifa matnida 'комитет':", i, body[max(0, i - 150):i + 100] if i >= 0 else "")
         m = kw.match(t, title=a.get("title") or "")
         print("  moslik:", m[:2] if m else None, "|", snippet(t, m[2], m[3], 80) if m else t[-300:].replace("\n", " "))
     except Exception as e:  # noqa
