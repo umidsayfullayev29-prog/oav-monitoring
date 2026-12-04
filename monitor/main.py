@@ -1258,23 +1258,54 @@ class Run:
         else:
             log.warning("Haftalik hisobot yuborilmadi — keyingi tekshiruvda qayta urinadi")
 
-    def main_outlets_line(self, recs):
-        """sources.yml: haftalik_asosiy — har hafta ko'rsatiladigan OAVlar (0 ta bo'lsa ham)."""
-        src = getattr(self, "src", None) or yaml.safe_load((ROOT / "config/sources.yml").read_text("utf-8"))
-        parts = []
+    def _report_src(self):
+        return getattr(self, "src", None) or yaml.safe_load((ROOT / "config/sources.yml").read_text("utf-8"))
+
+    def merge_site_tg(self, recs):
+        """Hisobot uchun: sayt va uning o'z Telegram kanalidagi bir xil material — bitta chiqish.
+        Kanal -> sayt: sources.yml (telegram_kanal_nashr, haftalik_asosiy.kanallar)."""
+        src = self._report_src()
+        cmap = {str(k).lstrip("@").lower(): ver.site_key("https://" + str(v)) for k, v in
+                (src.get("telegram_kanal_nashr") or {}).items()}
         for o in src.get("haftalik_asosiy") or []:
-            hosts = [x.lower() for x in o.get("hostlar") or []]
-            chans = {x.lower() for x in o.get("kanallar") or []}
-            n = 0
-            for r in recs:
-                hst = web.host_of(r.get("url") or "")
-                if hst == "t.me":
-                    if r["url"].split("t.me/")[1].split("/")[0].lower() in chans:
-                        n += 1
-                elif any(hst == x or hst.endswith("." + x) for x in hosts):
-                    n += 1
-            parts.append(f"“{o['nom']}” сайтида {n} та")
-        return ", ".join(parts)
+            if o.get("hostlar"):
+                for c in o.get("kanallar") or []:
+                    cmap.setdefault(c.lower(), ver.site_key("https://" + o["hostlar"][0]))
+        out, tg = [], []
+        for r in recs:
+            u = r.get("url") or ""
+            if web.host_of(u) == "t.me":
+                c = u.split("t.me/")[1].split("/")[0].lower()
+                if c in cmap:
+                    r = dict(r, outlet=cmap[c])
+                    tg.append(r)
+                    continue
+            out.append(r)
+        sites = {}
+        for r in out:
+            sites.setdefault(ver.outlet(r), []).append(r)
+        for r in tg:
+            same = False
+            for x in sites.get(r["outlet"], []):
+                try:
+                    same = ver.same_story(r, x)
+                except (KeyError, TypeError, ValueError):
+                    same = False
+                if same:
+                    break
+            if not same:
+                out.append(r)
+        return out
+
+    def main_outlets(self, recs):
+        """sources.yml: haftalik_asosiy — har hafta ko'rsatiladigan OAVlar (0 ta bo'lsa ham)."""
+        res = []
+        for o in self._report_src().get("haftalik_asosiy") or []:
+            keys = {ver.site_key("https://" + x) for x in o.get("hostlar") or []}
+            chans = {"t.me/" + x.lower() for x in o.get("kanallar") or []}
+            n = sum(1 for r in recs if ver.outlet(r) in keys or ver.outlet(r).lower() in chans)
+            res.append((o["nom"], n))
+        return res
 
     def extra_sent(self, start, end):
         """Monitoringdan tashqari kanalga yuborilganlar (data/qolda.jsonl): qo'lda va orqaga sanab."""
@@ -1324,6 +1355,7 @@ class Run:
                 to_channel.append(q)
         to_dm = [r for r in recs if not r.get("alt_of") and problem_reason(r) and r.get("k") not in later_sent]
         alts = [r for r in recs if r.get("alt_of") and r.get("k") not in later_sent]
+        to_channel = self.merge_site_tg(to_channel)
         layers, by_oav = {}, {}
         for r in to_channel:
             layers[r.get("layer") or "?"] = layers.get(r.get("layer") or "?", 0) + 1
@@ -1346,9 +1378,9 @@ class Run:
                   f"Boshqa til/nusxa sifatida tashlangan: {len(alts)}", "",
                   "<b>OAVlar kesimida top 20:</b>"]
         lines += [f"{i}. {html.escape(o)} — {n}" for i, (o, n) in enumerate(top, 1)] or ["—"]
-        main_line = self.main_outlets_line(to_channel)
-        if main_line:
-            lines += ["", "<b>Asosiy OAVlar:</b>", html.escape(main_line)]
+        main = self.main_outlets(to_channel)
+        if main:
+            lines += ["", "<b>Asosiy OAVlar:</b>"] + [f"• {html.escape(n)} — {c}" for n, c in main]
         if ts:
             g = f", eng uzoq tanaffus: {gap // 3600} soat {gap % 3600 // 60} daq" if gap else ""
             lines += ["", f"Tekshiruvlar ({dt.datetime.fromtimestamp(ts[0], TZ).strftime('%d.%m %H:%M')} dan): {len(ts)} ta{g}"]

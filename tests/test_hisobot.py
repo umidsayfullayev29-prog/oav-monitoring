@@ -120,15 +120,21 @@ def test_weekly_includes_extra_sent(tmp_path, monkeypatch):
     now = dt.datetime(2026, 12, 4, 18, 0, tzinfo=main.TZ)
     txt = "\n".join(r.weekly_lines(now))
     assert "Kanalga ketgan chiqishlar: <b>2</b>" in txt
-    assert "repost.uz — 1" in txt and "t.me/kazinformuzbek — 1" in txt
+    assert "repost.uz — 1" in txt and "inform.kz — 1" in txt
 
 
-def test_main_outlets_always_shown():
+def test_main_outlets_and_site_tg_merge():
     from monitor import main
     r = main.Run.__new__(main.Run)
     r.src = {"haftalik_asosiy": [{"nom": "Gazeta.uz", "hostlar": ["gazeta.uz"], "kanallar": ["gazetauz_uzb"]},
                                  {"nom": "Kursiv Uzbekistan", "hostlar": ["uz.kursiv.media"], "kanallar": []},
                                  {"nom": "Aniq.uz", "hostlar": ["aniq.uz"], "kanallar": []}]}
-    recs = [{"url": "https://www.gazeta.uz/ru/2026/12/01/x"}, {"url": "https://t.me/gazetauz_uzb/5"},
+    t = "Oʻzbekistonda yalpi ichki mahsulot 10 oyda 7,5 foizga oshdi"
+    recs = [{"url": "https://www.gazeta.uz/uz/2026/12/01/yaim/", "title": t, "found_at": "2026-12-01T10:00:00+05:00"},
+            {"url": "https://t.me/gazetauz_uzb/5", "title": t, "found_at": "2026-12-01T10:05:00+05:00"},
+            {"url": "https://t.me/gazetauz_uzb/6", "title": "Toshkentda yangi metro bekati ochildi bugun ertalab",
+             "found_at": "2026-12-01T11:00:00+05:00"},
             {"url": "https://uz.kursiv.media/a"}, {"url": "https://kz.kursiv.media/b"}]
-    assert r.main_outlets_line(recs) == "“Gazeta.uz” сайтида 2 та, “Kursiv Uzbekistan” сайтида 1 та, “Aniq.uz” сайтида 0 та"
+    merged = r.merge_site_tg(recs)
+    assert len(merged) == 4                      # sayt + kanaldagi bir xil material — bitta
+    assert r.main_outlets(merged) == [("Gazeta.uz", 2), ("Kursiv Uzbekistan", 1), ("Aniq.uz", 0)]

@@ -1319,7 +1319,7 @@ max_new_articles_per_site: 40
 # Sayt va o'z Telegram kanallaridagi chiqishlar birga sanaladi.
 haftalik_asosiy:
   - {nom: Gazeta.uz, hostlar: [gazeta.uz], kanallar: [gazetauz, gazetauz_uzb, gazetauz_ozb]}
-  - {nom: Kun.uz, hostlar: [kun.uz], kanallar: [kunuz, kunuzofficial, kunuzru]}
+  - {nom: Kun.uz, hostlar: [kun.uz], kanallar: [kunuz, kunuzofficial, kunuzru, kunuzen]}
   - {nom: Daryo.uz, hostlar: [daryo.uz], kanallar: [daryo, daryo_kirill]}
   - {nom: Vaqt.uz, hostlar: [vaqt.uz], kanallar: [vaqtuz_rasmiy, vaqtuz]}
   - {nom: UzDaily.uz, hostlar: [uzdaily.uz], kanallar: [uzdailyuz, uzdaily]}
