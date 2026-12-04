@@ -66,6 +66,11 @@ jobs:
         run: python tools/nega.py ${MODE#nega:}
         env:
           MODE: ${{ inputs.mode }}
+      - if: ${{ inputs.mode == 'haftalik' }}
+        run: python tools/haftalik_yubor.py
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
       - if: ${{ inputs.mode == 'yubor-tayyorla' }}
         run: pip install -q googlenewsdecoder && python tools/yubor_tayyorla.py
       - if: ${{ inputs.mode == 'send' }}
