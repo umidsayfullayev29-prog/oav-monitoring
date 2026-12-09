@@ -150,6 +150,14 @@ class Matcher:
                         after if m_after is None else m_after)
         return dm is None or df < dm
 
+    AGENCY = re.compile(r"(vazirlig|qo.mitas|agentlig|inspeksiyas|xizmati\b|министерств|комитет|агентств|"
+                        r"инспекци|вазирлиг|қўмитас|агентлиг|ministry|committee|agency)", re.I)
+
+    def _agency_list(self, t: str, s: int, e: int) -> bool:
+        """Topilgan joy atrofida (±250 belgi) yana 3+ ta boshqa idora nomi bo'lsa — bu idoralar ro'yxati."""
+        a, b = max(0, s - 250), min(len(t), e + 250)
+        return len(self.AGENCY.findall(t[a:s] + " " + t[e:b])) >= 3
+
     def match(self, text: str, title: str = "", trusted: bool = False, local: bool = False):
         """(turi, topilgan ibora, boshlanish, tugash) — asl matn bo'yicha, yoki None.
 
@@ -233,6 +241,9 @@ class Matcher:
             a, b = self._sentence(t, found[1].start(), found[1].end(), 120)
             if not self.has_marker(t[a:b]):
                 found = ("shubhali", found[1])
+        if found and found[0] == "aniq" and self._agency_list(t, found[1].start(), found[1].end()):
+            # Qo'mita boshqa idoralar ro'yxati ichida (byudjet taqsimoti va h.k.) — egasi hal qiladi
+            found = ("shubhali", found[1])
         if not found:
             for p in self.weak:
                 m = p.search(t)

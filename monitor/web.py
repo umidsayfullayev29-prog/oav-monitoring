@@ -280,10 +280,19 @@ def _link_only(el):
     return len(a) >= 0.9 * len(t)
 
 
+GENERIC_TITLE = re.compile(r"(Latest News and Articles|Latest news, articles|^\S{2,25}\s*[-–|]\s*(Latest News|"
+                           r"Последние новости|So.nggi yangiliklar|Сўнгги янгиликлар)\b)", re.I)
+
+
 def extract_article(html: str):
     soup = BeautifulSoup(html, "lxml")
     ld = _ld_json(soup)
     title = _meta(soup, "og:title", "twitter:title") or ld.get("title") or ""
+    if GENERIC_TITLE.search(title):
+        # Sarlavha o'rnida sayt nomi ("Rasmiy24 - Latest News and Articles"): maqola sarlavhasi <h1> dan
+        h1 = soup.find("h1")
+        h1t = h1.get_text(" ", strip=True) if h1 else ""
+        title = h1t if len(h1t) >= 15 and not GENERIC_TITLE.search(h1t) else ""
     if not title:
         h1 = soup.find("h1")
         title = h1.get_text(" ", strip=True) if h1 else (soup.title.get_text(strip=True) if soup.title else "")

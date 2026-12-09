@@ -160,3 +160,14 @@ def test_foreign_title_census_and_safety_net():
     b = M.match("Milliy statistika qo‘mitasi ma’lumotiga ko‘ra, O‘zbekistondan Qozog‘istonga eksport oshdi.",
                 title=t2, trusted=True)
     assert a[0] == "shubhali" and b[0] == "aniq"
+
+
+def test_agency_list_goes_to_owner():
+    import yaml
+    from monitor.textutil import Matcher
+    k = Matcher(yaml.safe_load(open("config/keywords.yml", encoding="utf-8")))
+    t = ("Iqtisodiyot vazirligi — 1,02 trln Raqobat qoʻmitasi — 70,21 mlrd Davaktiv agentligi — 141,35 mlrd "
+         "Bandlik vazirligi — 668,97 mlrd Milliy statistika qoʻmitasi — 579,53 mlrd Tashqi ishlar vazirligi — 1,54 trln")
+    assert k.match(t, title="2027 yilda davlat idoralari byudjetdan qancha mablagʻ oladi?", local=True)[0] == "shubhali"
+    t2 = "Milliy statistika qoʻmitasi maʼlumotiga koʻra, Oʻzbekistonda transport xizmatlari 15,5 foiz oshdi."
+    assert k.match(t2, title="Transport xizmatlari", local=True)[0] == "aniq"

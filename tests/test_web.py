@@ -93,3 +93,14 @@ def test_paywalled_stat_article_goes_to_dm(monkeypatch):
     art2 = dict(art, title="Azerbaijan and Uzbekistan discuss strategic alliance")
     r.handle_article(c, art2)
     assert not got
+
+
+def test_generic_site_title_replaced():
+    from monitor import web
+    body = "<p>" + "2026-yil yanvar–oktabr oylarida transport xizmatlari koʻrsatildi. " * 6 + "</p>"
+    html = ('<html><head><meta property="og:title" content="Rasmiy24 - Latest News and Articles"></head><body>'
+            '<h1>Transport xizmatlari 181,9 trillion soʻmga yetdi</h1><div class="article">' + body + '</div></body></html>')
+    assert web.extract_article(html)["title"] == "Transport xizmatlari 181,9 trillion soʻmga yetdi"
+    html2 = html.replace("<h1>Transport xizmatlari 181,9 trillion soʻmga yetdi</h1>", "")
+    t2 = web.extract_article(html2)["title"]
+    assert "Latest News" not in t2
