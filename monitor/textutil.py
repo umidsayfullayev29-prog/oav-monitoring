@@ -8,6 +8,7 @@ CENSUS = re.compile(r"royxat|рўйхат")
 CENSUS_ANY = re.compile(r"royxat|рўйхат|перепис|census|sayım|siyahı")
 # Ro'yxatga olish MA'LUMOT MANBAI sifatida: "natijalariga ko'ra", "ma'lumotlariga ko'ra", "по данным переписи",
 # "согласно итогам переписи", "перепись показала", "according to the census"
+NOT_OURS = re.compile(r"davlat\s+qarz|давлат\s+қарз|госдолг|государственн\w+\s+долг|public\s+debt|government\s+debt|sovereign\s+debt|debt\s+ratio|tashqi\s+qarz|ташқи\s+қарз|внешн\w+\s+долг")
 CENSUS_SOURCE = re.compile(
     r"(natija|yakun|malumot|ma.lumot)\w*\s*(ga\s+kora|ga\s+ko.ra|bo.?yicha|asosida)"
     r"|(натижа|якун|маълумот)\w*\s*(га\s+кўра|бўйича|асосида)"
@@ -176,6 +177,10 @@ class Matcher:
     def _census_main(self, t: str, nt: str, m) -> bool:
         """Ro'yxatga olish material mavzusimi yoki ma'lumot manbaimi: sarlavhada bor, matnda 2+ marta,
         yoki "... natijalariga ko'ra" / "по данным переписи" shaklida. Aks holda — o'tib ketgan eslatma."""
+        # mavzu qo'mitaniki emas (davlat qarzi — Iqtisodiyot va moliya vazirligi): ro'yxatga olish
+        # manba sifatida keltirilsa ham — egasiga
+        if NOT_OURS.search(nt or t[:300]):
+            return False
         if nt and CENSUS_ANY.search(nt):
             return True
         # qo'mita boshqa (ro'yxatga olishdan tashqari) ibora bilan ham tilga olingan

@@ -187,3 +187,11 @@ def test_census_passing_mention_goes_to_owner():
     assert M.match(t3, title="Aholi soni", local=True)[0] == "aniq"
     # sarlavhada ro'yxatga olish — mavzu, kanalga
     assert M.match(t, title="Aholini ro'yxatga olish: qarz hisobi", local=True)[0] == "aniq"
+
+
+def test_census_in_debt_news_goes_to_owner():
+    t = ("O‘zbekistonning davlat qarzi to‘qqiz oyda 2 milliard dollardan ko‘proqqa oshdi. "
+         "Qarzning YAIMdagi ulushi, jumladan, aholini ro‘yxatga olish yakunlari bo‘yicha iqtisodiyotning "
+         "qayta baholanishi tufayli 23,6 foizgacha kamaydi.")
+    m = M.match(t, title="O‘zbekistonning davlat qarzi to‘qqiz oyda 2 milliard dollardan ko‘proqqa oshdi", local=True)
+    assert m and m[0] == "shubhali"
