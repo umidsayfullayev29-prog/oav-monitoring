@@ -171,3 +171,19 @@ def test_agency_list_goes_to_owner():
     assert k.match(t, title="2027 yilda davlat idoralari byudjetdan qancha mablagʻ oladi?", local=True)[0] == "shubhali"
     t2 = "Milliy statistika qoʻmitasi maʼlumotiga koʻra, Oʻzbekistonda transport xizmatlari 15,5 foiz oshdi."
     assert k.match(t2, title="Transport xizmatlari", local=True)[0] == "aniq"
+
+
+def test_census_passing_mention_goes_to_owner():
+    # ro'yxatga olish faqat o'tib ketgan eslatma — egasiga
+    t = ("Ўзбекистонда давлат қарзи бўйича янги тартиб таклиф қилинди. Ҳисоб палатаси хулосасида "
+         "аҳолини рўйхатга олиш ўтказилгани ҳам қайд этилган. Қарз ЯИМга нисбатан 30 фоиз атрофида.")
+    m = M.match(t, title="Давлат қарзини жалб қилиш тартиби ўзгаради", local=True)
+    assert m and m[0] == "shubhali"
+    # manba sifatida — kanalga
+    t2 = ("O'zbekistonda 16 yoshga to'lmagan bolalar 12,5 million. Raqamlar aholini ro'yxatga olish "
+          "natijalaridan olingan.")
+    assert M.match(t2, title="Bolalar soni", local=True)[0] == "aniq"
+    t3 = "Aholini ro'yxatga olish ma'lumotlariga ko'ra, O'zbekiston aholisi 38 million kishi."
+    assert M.match(t3, title="Aholi soni", local=True)[0] == "aniq"
+    # sarlavhada ro'yxatga olish — mavzu, kanalga
+    assert M.match(t, title="Aholini ro'yxatga olish: qarz hisobi", local=True)[0] == "aniq"

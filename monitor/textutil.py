@@ -5,6 +5,26 @@ import html as htmllib
 # Ro'yxatga olish iboralari ("aholini ro'yxatga olish", "aholi ro'yxati") — har qanday davlatning ro'yxatga olishi
 # bo'lishi mumkin: sarlavha boshqa davlat haqida bo'lsa, gapning o'zida O'zbekiston bo'lishi shart (30.11, Hindiston)
 CENSUS = re.compile(r"royxat|рўйхат")
+CENSUS_ANY = re.compile(r"royxat|рўйхат|перепис|census|sayım|siyahı")
+# Ro'yxatga olish MA'LUMOT MANBAI sifatida: "natijalariga ko'ra", "ma'lumotlariga ko'ra", "по данным переписи",
+# "согласно итогам переписи", "перепись показала", "according to the census"
+CENSUS_SOURCE = re.compile(
+    r"(natija|yakun|malumot|ma.lumot)\w*\s*(ga\s+kora|ga\s+ko.ra|bo.?yicha|asosida)"
+    r"|(натижа|якун|маълумот)\w*\s*(га\s+кўра|бўйича|асосида)"
+    r"|(ga\s+ko.?ra|га\s+кўра)"
+    r"|(по|согласно)\s+(предварительн\w+\s+)?(данн|итог|результат|материал)\w*\s+(\w+\s+){0,3}перепис"
+    r"|согласно\s+перепис|на\s+основ\w+\s+(\w+\s+){0,2}(итог|результат|данн)\w*\s+(\w+\s+){0,3}перепис"
+    r"|based\s+on\s+(the\s+)?(results\s+of\s+)?(the\s+)?(\w+\s+){0,3}census"
+    r"|перепис\w*(\s+\w+){0,4}\s+(показал|выявил|насчитал|зафиксировал|установил)"
+    r"|(итог|результат)\w*\s+перепис\w*(\s+\w+){0,4}\s+(показал|свидетельств|составил)"
+    r"|according\s+to\s+(the\s+)?(\w+\s+){0,4}census|census\s+(data|results?|figures)\s+(show|reveal|indicat)"
+    r"|census\s+(found|showed|revealed|counted)"
+    # natijalar e'lon qilindi / итоги переписи опубликованы — qo'mita faoliyati
+    r"|(natija|yakun)\w*\s+(e.?lon|ma.?lum)\s+qilin|(натижа|якун)\w*\s+(эълон|маълум)\s+қилин"
+    r"|(итог|результат)\w*\s+(\w+\s+){0,4}перепис\w*(\s+\w+){0,3}\s+(объявлен|опубликован|подвед|представлен)"
+    r"|подвел\w*\s+итог\w*\s+перепис"
+    r"|(natija|yakun)\w*dan\s+olin|(натижа|якун)\w*дан\s+олин|aniqlan|аниқлан|ma.lum\s+bo.ldi|маълум\s+бўлди|iqtisodiy\s+birlik|иқтисодий\s+бирлик|hisobga\s+olindi|ҳисобга\s+олинди"
+    r"|пересчит|пересмотр|выявлен|census\s+revision|revised|выявил")
 
 DIGEST = re.compile(r"dayjest|дайжест|digest")
 
@@ -153,6 +173,23 @@ class Matcher:
     AGENCY = re.compile(r"(vazirlig|qo.mitas|agentlig|inspeksiyas|xizmati\b|министерств|комитет|агентств|"
                         r"инспекци|вазирлиг|қўмитас|агентлиг|ministry|committee|agency)", re.I)
 
+    def _census_main(self, t: str, nt: str, m) -> bool:
+        """Ro'yxatga olish material mavzusimi yoki ma'lumot manbaimi: sarlavhada bor, matnda 2+ marta,
+        yoki "... natijalariga ko'ra" / "по данным переписи" shaklida. Aks holda — o'tib ketgan eslatma."""
+        if nt and CENSUS_ANY.search(nt):
+            return True
+        # qo'mita boshqa (ro'yxatga olishdan tashqari) ibora bilan ham tilga olingan
+        if any(p.search(t) for p in self.strong + self.context if not CENSUS_ANY.search(p.pattern)):
+            return True
+        if len(m.re.findall(t)) >= 2:
+            return True
+        return self._census_as_source(t, m.start(), m.end())
+
+    def _census_as_source(self, t: str, s: int, e: int) -> bool:
+        """Ro'yxatga olish shu gapda ma'lumot manbai sifatida keltirilganmi ("... natijalariga ko'ra", "по данным переписи")."""
+        a, b = self._sentence(t, s, e, 160)
+        return bool(CENSUS_SOURCE.search(t[a:b]))
+
     def _agency_list(self, t: str, s: int, e: int) -> bool:
         """Topilgan joy atrofida (±250 belgi) yana 3+ ta boshqa idora nomi bo'lsa — bu idoralar ro'yxati."""
         a, b = max(0, s - 250), min(len(t), e + 250)
@@ -241,6 +278,11 @@ class Matcher:
             a, b = self._sentence(t, found[1].start(), found[1].end(), 120)
             if not self.has_marker(t[a:b]):
                 found = ("shubhali", found[1])
+        if found and found[0] == "aniq" and CENSUS_ANY.search(found[1].re.pattern) \
+                and not self._census_main(t, nt, found[1]):
+            # Qo'mita nomi yo'q, faqat ro'yxatga olish tilga olingan va u ma'lumot manbai sifatida emas
+            # ("с учётом результатов переписи") — egasi hal qiladi
+            found = ("shubhali", found[1])
         if found and found[0] == "aniq" and self._agency_list(t, found[1].start(), found[1].end()):
             # Qo'mita boshqa idoralar ro'yxati ichida (byudjet taqsimoti va h.k.) — egasi hal qiladi
             found = ("shubhali", found[1])
