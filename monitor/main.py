@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 import feedparser
 
-from .textutil import Matcher, snippet, norm
+from .textutil import Kind, Matcher, snippet, norm
 from . import web
 from .telegram import Telegram
 from . import versions as ver
@@ -244,6 +244,8 @@ class Run:
             "links": [web.norm_url(x) for x in (links or [])][:6],
             "outlet": outlet or ver.site_key(url),
         }
+        if getattr(kind, "why", None):
+            rec["why"] = kind.why
         if xk:
             rec["xk"] = list(xk)
         if layer == "Telegram":
@@ -752,6 +754,8 @@ class Run:
                         "found_at": NOW.isoformat(timespec="seconds"), "lang": "tg", "img": "",
                         "nums": ver.numbers(text[:1500]), "links": [web.norm_url(x) for x in links][:6],
                         "outlet": self.tg_outlet(c), "orqaga": "tg_yangi"})
+                    if getattr(m[0], "why", None):
+                        recs[-1]["why"] = m[0].why
                 if recs:
                     with ORQAGA_OUT.open("a", encoding="utf-8") as f:
                         for r in recs:
@@ -953,7 +957,8 @@ class Run:
         if not m and PAYWALL.search(art["text"] or "") and UZ_STAT_TITLE.search(title):
             # Yopiq (pullik) maqola: matni ko'rinmaydi, lekin sarlavhasi O'zbekiston statistikasi haqida —
             # qo'mita ma'lumoti bo'lishi mumkin, lichkaga "ikkilanadigan" bo'lib boradi.
-            m = ("shubhali", "yopiq maqola (pullik), sarlavha: statistika", 0, len(title))
+            m = (Kind("shubhali", "Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring"),
+                 "yopiq maqola (pullik), sarlavha: statistika", 0, len(title))
         if m:
             kind, kwd, a, b = m
             self.add_found(url=art.get("final") or c["url"], title=title, source=c["source"], keyword=kwd,
@@ -1160,6 +1165,7 @@ class Run:
             if r.get("alt_of"):
                 group.setdefault(r["alt_of"], []).append(r)
         self.pending.sort(key=lambda r: r.get("date") or r.get("found_at") or "")
+        self.tone_check(self.pending[:MAX_SEND])
         sent = to_dm = 0
         rest = []
         for r in self.pending:
@@ -1185,6 +1191,9 @@ class Run:
                     self.found_keys.add(h(web.norm_url(url)))
                     cand["sent_as"] = url
                 ok = bool(ch.send(channel_text(cand, url), silent=True, preview_url=url))
+                if ok and r.get("neg"):
+                    dm.send("🔴 <b>Negativ</b>: <i>" + html.escape(r["neg"]) + "</i>\n(kanalga yuborildi)\n"
+                            + format_message(cand), silent=False, preview_url=url)
                 if ok and cand.get("notify_dm"):
                     dm.send("🤖 <i>Gemini: " + html.escape(cand.get("ai_reason", "")) + "</i>\n" + format_message(cand),
                             silent=silent, preview_url=url)
@@ -1194,6 +1203,8 @@ class Run:
                     continue
                 why = "Kanalga yuborib bo'lmadi (bot admin emasmi?)"
             text = (f"⚠️ <i>{html.escape(why)}</i>\n" if why else "") + format_message(cand)
+            if r.get("neg"):
+                text = "🔴 <b>Negativ</b>: <i>" + html.escape(r["neg"]) + "</i>\n" + text
             if dm.send(text, silent=silent, preview_url=cand["url"] if cand.get("layer") == "Telegram" else None):
                 to_dm += 1
             else:
@@ -1206,6 +1217,28 @@ class Run:
         self.msgs = {}
         self.alt_queue = []
         log.info("Telegram: kanalga %d, egasiga %d, navbatda qoldi %d", sent, to_dm, len(rest))
+
+    def tone_check(self, recs):
+        """Yuboriladiganlar ohangini bitta Gemini so'rovi bilan baholaydi; negativlarga r["neg"] qo'yiladi.
+        Xato yoki kalit yo'q bo'lsa — hech narsa o'zgarmaydi (yuborish odatdagidek)."""
+        todo = [r for r in recs if "tone" not in r and r.get("kind") != "gemini"]
+        if not todo or not ai.available():
+            return
+        items = [(r.get("title") or "", re.sub(r"<[^>]+>", "", html.unescape(r.get("snippet") or "")))
+                 for r in todo]
+        res = ai.tone_batch(items)
+        if res is None:
+            log.info("Ohang tekshiruvi: Gemini javob bermadi")
+            return
+        for i, r in enumerate(todo):
+            r["tone"] = "negativ" if i in res else "ok"
+            if i in res:
+                r["neg"] = res[i] or "tanqidiy material"
+                with (DATA / "negativ.jsonl").open("a", encoding="utf-8") as f:   # haftalik ko'rib chiqish uchun
+                    f.write(json.dumps({"k": r.get("k"), "url": r.get("url"), "title": r.get("title"),
+                                        "source": r.get("source"), "kind": r.get("kind"), "neg": r["neg"],
+                                        "at": NOW.isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
+        log.info("Ohang tekshiruvi: %d ta, negativ %d", len(todo), len(res))
 
     def _tg_preferred(self, r):
         return r.get("layer") == "Telegram" and ver.outlet(r) in getattr(self, "tg_prefer", set())
@@ -1529,7 +1562,7 @@ def problem_reason(r):
     if r.get("kind") == "gemini":
         return "Gemini topdi (kanalga yuborilmadi): " + (r.get("ai_reason") or "")[:300]
     if r.get("kind") == "shubhali":
-        return "Ikkilanadigan holat: yonida boshqa davlat nomi bor — qo'mitamizmi, tekshiring"
+        return r.get("why") or "Ikkilanadigan holat: yonida boshqa davlat nomi bor — qo'mitamizmi, tekshiring"
     return None
 
 

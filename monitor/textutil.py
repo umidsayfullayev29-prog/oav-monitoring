@@ -8,6 +8,24 @@ CENSUS = re.compile(r"royxat|рўйхат")
 CENSUS_ANY = re.compile(r"royxat|рўйхат|перепис|census|sayım|siyahı")
 # Ro'yxatga olish MA'LUMOT MANBAI sifatida: "natijalariga ko'ra", "ma'lumotlariga ko'ra", "по данным переписи",
 # "согласно итогам переписи", "перепись показала", "according to the census"
+class Kind(str):
+    """Topilma turi ("aniq"/"shubhali"/...) + nega shubhali ekanligi (egasiga boradigan izoh)."""
+    def __new__(cls, v, why=None):
+        o = str.__new__(cls, v)
+        o.why = why
+        return o
+
+
+WHY_FOREIGN = "Yonida boshqa davlat nomi bor — qo'mitamizmi, tekshiring"
+WHY_TITLE_FOREIGN = "Sarlavha boshqa davlat haqida, matnda O'zbekiston bor — qo'mitamizmi, tekshiring"
+WHY_CENSUS = "Qo'mita nomi yo'q, ro'yxatga olish faqat o'tib ketgan eslatma — kanalga kerakmi, tekshiring"
+WHY_NOT_OURS = "Mavzu davlat qarzi (qo'mitaniki emas), ro'yxatga olish tilga olingan — kanalga kerakmi, tekshiring"
+WHY_AGENCY = "Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring"
+WHY_OPEN = "Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga"
+
+# Vaqtincha kuzatuv: O'zbekiston ochiq ma'lumotlar reytingi (faqat egasiga, kanalga emas)
+OPEN_DATA = re.compile(r"ochiq\s+ma.?lumot|очиқ\s+маълумот|открыт\w*\s+данн|open\s+data|data\.egov\.uz|opendata")
+
 NOT_OURS = re.compile(r"davlat\s+qarz|давлат\s+қарз|госдолг|государственн\w+\s+долг|public\s+debt|government\s+debt|sovereign\s+debt|debt\s+ratio|tashqi\s+qarz|ташқи\s+қарз|внешн\w+\s+долг")
 CENSUS_SOURCE = re.compile(
     r"(natija|yakun|malumot|ma.lumot)\w*\s*(ga\s+kora|ga\s+ko.ra|bo.?yicha|asosida)"
@@ -180,7 +198,9 @@ class Matcher:
         # mavzu qo'mitaniki emas (davlat qarzi — Iqtisodiyot va moliya vazirligi): ro'yxatga olish
         # manba sifatida keltirilsa ham — egasiga
         if NOT_OURS.search(nt or t[:300]):
+            self._census_why = WHY_NOT_OURS
             return False
+        self._census_why = WHY_CENSUS
         if nt and CENSUS_ANY.search(nt):
             return True
         # qo'mita boshqa (ro'yxatga olishdan tashqari) ibora bilan ham tilga olingan
@@ -226,7 +246,7 @@ class Matcher:
                         found = ("aniq", m)
                         break
                     if self._marker_count(t) >= 3:
-                        found = ("shubhali", m)    # matnda O'zbekiston 3+ marta — egasi hal qiladi
+                        found = ("shubhali", m, WHY_TITLE_FOREIGN)    # matnda O'zbekiston 3+ marta — egasi hal qiladi
                         break
                     if doubt is None and uz_any:
                         doubt = m
@@ -264,7 +284,7 @@ class Matcher:
                             if doubt is None and uz_any:
                                 doubt = m
                             continue
-                        kind = "shubhali"   # O'zbekiston 3+ marta tilga olingan, lekin sarlavha boshqa davlat haqida
+                        kind = Kind("shubhali", WHY_TITLE_FOREIGN)   # O'zbekiston 3+ marta tilga olingan, lekin sarlavha boshqa davlat haqida
                     near = self.has_marker(t[max(0, s - 120): e + 120])
                     if near and not self._foreign_near(t, s, e, 120, 120):
                         found = (kind, m)
@@ -277,20 +297,24 @@ class Matcher:
                 if found:
                     break
         if not found and doubt is not None and local:
-            found = ("shubhali", doubt)
+            found = ("shubhali", doubt, WHY_FOREIGN)
         if found and found[0] == "aniq" and title_foreign:
             # Sarlavha boshqa davlat haqida: topilgan gapning o'zida O'zbekiston bo'lmasa — kanalga emas, egasiga
             a, b = self._sentence(t, found[1].start(), found[1].end(), 120)
             if not self.has_marker(t[a:b]):
-                found = ("shubhali", found[1])
+                found = ("shubhali", found[1], WHY_TITLE_FOREIGN)
         if found and found[0] == "aniq" and CENSUS_ANY.search(found[1].re.pattern) \
                 and not self._census_main(t, nt, found[1]):
             # Qo'mita nomi yo'q, faqat ro'yxatga olish tilga olingan va u ma'lumot manbai sifatida emas
             # ("с учётом результатов переписи") — egasi hal qiladi
-            found = ("shubhali", found[1])
+            found = ("shubhali", found[1], self._census_why)
         if found and found[0] == "aniq" and self._agency_list(t, found[1].start(), found[1].end()):
             # Qo'mita boshqa idoralar ro'yxati ichida (byudjet taqsimoti va h.k.) — egasi hal qiladi
-            found = ("shubhali", found[1])
+            found = ("shubhali", found[1], WHY_AGENCY)
+        if not found:
+            mo = OPEN_DATA.search(t)
+            if mo and self.has_marker(t):
+                found = ("shubhali", mo, WHY_OPEN)
         if not found:
             for p in self.weak:
                 m = p.search(t)
@@ -299,7 +323,11 @@ class Matcher:
                     break
         if not found:
             return None
-        kind, m = found
+        kind, m = found[0], found[1]
+        why = found[2] if len(found) > 2 else getattr(found[0], "why", None)
+        if kind == "shubhali" and not why:
+            why = WHY_FOREIGN
+        kind = Kind(kind, why if kind == "shubhali" else None)
         start = idx[m.start()]
         end = idx[m.end() - 1] + 1
         while end < len(text) and (text[end].isalnum() or text[end] in APOS):

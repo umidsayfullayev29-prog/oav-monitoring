@@ -195,3 +195,29 @@ def test_census_in_debt_news_goes_to_owner():
          "qayta baholanishi tufayli 23,6 foizgacha kamaydi.")
     m = M.match(t, title="O‘zbekistonning davlat qarzi to‘qqiz oyda 2 milliard dollardan ko‘proqqa oshdi", local=True)
     assert m and m[0] == "shubhali"
+
+
+def test_doubt_reason_text():
+    from monitor.textutil import WHY_CENSUS, WHY_NOT_OURS, WHY_OPEN
+    t = ("Ўзбекистонда давлат қарзи бўйича янги тартиб таклиф қилинди. Ҳисоб палатаси хулосасида "
+         "аҳолини рўйхатга олиш ўтказилгани ҳам қайд этилган.")
+    m = M.match(t, title="Давлат қарзини жалб қилиш тартиби ўзгаради", local=True)
+    assert m[0] == "shubhali" and m[0].why == WHY_NOT_OURS
+    t2 = ("Ўзбекистонда ипотека бозори кенгаяди. Ҳисоботда аҳолини рўйхатга олиш ўтказилгани ҳам қайд этилган. "
+          "Банклар кредит ҳажмини оширади.")
+    m2 = M.match(t2, title="Ипотека бозори кенгаяди", local=True)
+    assert m2[0] == "shubhali" and m2[0].why == WHY_CENSUS
+    t3 = "O'zbekiston Open Data Inventory reytingida 2026 yilda pasaydi. Ochiq ma'lumotlar portali yangilanmagan."
+    m3 = M.match(t3, title="Ochiq ma'lumotlar reytingi", local=True)
+    assert m3 and m3[0] == "shubhali" and m3[0].why == WHY_OPEN
+    # O'zbekiston yo'q — olinmaydi
+    assert M.match("Kazakhstan open data portal updated.", title="Open data", local=True) is None
+
+
+def test_tone_batch_parsing(monkeypatch):
+    from monitor import ai
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60: {"negativ": [{"i": 1, "sabab": "raqamlarga shubha"}, {"i": 9}]})
+    assert ai.tone_batch([("a", "b"), ("c", "d")]) == {1: "raqamlarga shubha"}
+    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60: None)
+    assert ai.tone_batch([("a", "b")]) is None

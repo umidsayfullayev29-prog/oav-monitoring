@@ -135,3 +135,38 @@ def generate(body, session=None, timeout=60):
             log.info("Gemini javobi o'qilmadi (%s): %s", model, e)
             return None
     return None
+
+
+TONE_PROMPT = """Sen O'zbekiston Milliy statistika qo'mitasi matbuot xizmati uchun OAV monitoringi qilasan.
+Quyida OAVda chiqqan materiallar ro'yxati (sarlavha va parcha). Har birining qo'mitaga, uning ma'lumotlariga
+yoki O'zbekiston statistikasiga nisbatan ohangini baholab ber.
+
+"negativ" — agar material qo'mitani yoki uning ma'lumotlarini tanqid qilsa, ishonchsizlik bildirsa, raqamlarni
+shubha ostiga qo'ysa, rasmiy raqamlar bilan boshqa manbalar o'rtasidagi ziddiyatni ko'rsatsa, O'zbekistonning
+statistika yoki ochiq ma'lumotlar reytingidagi pasayishi, statistik shaffoflik yetishmasligi haqida bo'lsa.
+Oddiy yomon iqtisodiy ko'rsatkich (narx oshdi, eksport kamaydi) o'zi negativ EMAS — faqat qo'mitaga yoki
+ma'lumotlar ishonchliligiga qaratilgan tanqid negativ.
+
+Faqat JSON qaytar: {"negativ": [{"i": raqam, "sabab": "o'zbekcha qisqa izoh"}]} — negativ bo'lmasa bo'sh ro'yxat."""
+
+
+def tone_batch(items, session=None, timeout=60):
+    """items: [(sarlavha, parcha)] -> {indeks: sabab} faqat negativlar uchun; xato bo'lsa None.
+    Bitta yugurishdagi hamma topilma bitta so'rovda — kunlik limitni tejash uchun."""
+    if not items or not available():
+        return {} if not items else None
+    lines = [f"{i}. {t[:200]} — {p[:500]}" for i, (t, p) in enumerate(items)]
+    body = {"contents": [{"role": "user", "parts": [{"text": TONE_PROMPT + "\n\n" + "\n".join(lines)}]}],
+            "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
+    d = generate(body, session, timeout)
+    if not isinstance(d, dict):
+        return None
+    out = {}
+    for x in d.get("negativ") or []:
+        try:
+            i = int(x.get("i"))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if 0 <= i < len(items):
+            out[i] = str(x.get("sabab", ""))[:300]
+    return out
