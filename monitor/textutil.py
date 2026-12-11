@@ -21,6 +21,17 @@ WHY_TITLE_FOREIGN = "Sarlavha boshqa davlat haqida, matnda O'zbekiston bor — q
 WHY_CENSUS = "Qo'mita nomi yo'q, ro'yxatga olish faqat o'tib ketgan eslatma — kanalga kerakmi, tekshiring"
 WHY_NOT_OURS = "Mavzu davlat qarzi (qo'mitaniki emas), ro'yxatga olish tilga olingan — kanalga kerakmi, tekshiring"
 WHY_AGENCY = "Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring"
+WHY_DECREE = "Qo'mita faqat qaror/hujjat loyihasidagi vazifa sifatida tilga olingan — kanalga kerakmi, tekshiring"
+# Gapda qo'mitaga vazifa yuklanmoqda ("... e'lon qilib borishi", "будут отслеживать")
+DUTY = re.compile(
+    r"qilib\s+bor(ish|adi|adilar)|e.?lon\s+qilishi\b|\bborishi\b|yuklatil|zimmasiga|mas.?ul\s+etib|vazifa\s+(etib\s+)?belgilan"
+    r"|қилиб\s+бор(иш|ади)|эълон\s+қилиши\b|\bбориши\b|юклатил|зиммасига|масъул\s+этиб"
+    r"|(будут|будет|смогут|сможет)\s+(\w+\s+)?(отслеживать|публиковать|вести|использовать|мониторить|раскрывать)"
+    r"|поручен|возлага|обязан|должн\w+\s+(\w+\s+)?(публиковать|вести|обеспечи)"
+    r"|(will|shall)\s+(\w+\s+)?(monitor|publish|track|be\s+responsible)")
+# Matnda normativ hujjat (loyiha) haqida gap ketmoqda
+DECREE = re.compile(r"qaror|қарор|farmon|фармон|loyiha|лойиҳа|nizom|низом|постановлен|указ\b|указа|проект|положени"
+                    r"|regulation\.gov|resolution|decree|draft")
 WHY_OPEN = "Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga"
 
 # Vaqtincha kuzatuv: O'zbekiston ochiq ma'lumotlar reytingi (faqat egasiga, kanalga emas)
@@ -195,6 +206,19 @@ class Matcher:
     AGENCY = re.compile(r"(vazirlig|qo.mitas|agentlig|inspeksiyas|xizmati\b|министерств|комитет|агентств|"
                         r"инспекци|вазирлиг|қўмитас|агентлиг|ministry|committee|agency)", re.I)
 
+    def _only_duty(self, t: str, rx) -> bool:
+        """Qo'mita har safar faqat vazifa yuklanayotgan gapda tilga olingan va matn hujjat (loyiha) haqida."""
+        if not DECREE.search(t):
+            return False
+        ms = list(rx.finditer(t))
+        if not ms:
+            return False
+        for m in ms:
+            a, b = self._sentence(t, m.start(), m.end(), 250)
+            if not DUTY.search(t[a:b]):
+                return False
+        return True
+
     def _census_main(self, t: str, nt: str, m) -> bool:
         """Ro'yxatga olish material mavzusimi yoki ma'lumot manbaimi: sarlavhada bor, matnda 2+ marta,
         yoki "... natijalariga ko'ra" / "по данным переписи" shaklida. Aks holda — o'tib ketgan eslatma."""
@@ -311,6 +335,9 @@ class Matcher:
             # Qo'mita nomi yo'q, faqat ro'yxatga olish tilga olingan va u ma'lumot manbai sifatida emas
             # ("с учётом результатов переписи") — egasi hal qiladi
             found = ("shubhali", found[1], self._census_why)
+        if found and found[0] == "aniq" and not (nt and found[1].re.search(nt)) and self._only_duty(t, found[1].re):
+            # Qo'mita faqat qaror loyihasidagi vazifa sifatida ("... narxlarni e'lon qilib borishi") — egasiga
+            found = ("shubhali", found[1], WHY_DECREE)
         if found and found[0] == "aniq" and self._agency_list(t, found[1].start(), found[1].end()):
             # Qo'mita boshqa idoralar ro'yxati ichida (byudjet taqsimoti va h.k.) — egasi hal qiladi
             found = ("shubhali", found[1], WHY_AGENCY)

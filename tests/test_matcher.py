@@ -229,3 +229,18 @@ def test_open_data_generic_phrase_ignored():
     t2 = "Ўзбекистон очиқ маълумотлар рейтингида 30 поғона пастлади."
     m = M.match(t2, title="Рейтинг", local=True)
     assert m and m[0] == "shubhali"
+
+
+def test_decree_duty_mention_goes_to_owner():
+    from monitor.textutil import WHY_DECREE
+    t = ("Adliya vazirligi qaror loyihasini muhokamaga qo'ydi. Tadbirkorlarga hokimlik ruxsatisiz bozor ochish "
+         "imkoni beriladi. Milliy statistika qo'mitasi hamda Raqobatni rivojlantirish qo'mitasi bozorlardagi narxlar "
+         "o'zgarishini hududlar kesimida muntazam e'lon qilib borishi belgilanmoqda.")
+    m = M.match(t, title="Tadbirkorlarga hokimlik ruxsatisiz bozor ochish imkoni", local=True)
+    assert m and m[0] == "shubhali" and m[0].why == WHY_DECREE
+    r = ("Проект постановления опубликован. Комитет по конкуренции и Национальный комитет по статистике "
+         "будут отслеживать изменение цен на рынках в разрезе регионов.")
+    assert M.match(r, title="Бизнесу упростят открытие рынков", local=True)[0] == "shubhali"
+    # qo'mitaning o'z xabari — kanalga
+    t2 = "Milliy statistika qo'mitasi ma'lumotlariga ko'ra, yanvar-noyabrda inflyatsiya 7,1 foizni tashkil etdi."
+    assert M.match(t2, title="Inflyatsiya", local=True)[0] == "aniq"
