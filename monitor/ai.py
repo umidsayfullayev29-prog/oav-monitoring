@@ -141,11 +141,13 @@ TONE_PROMPT = """Sen O'zbekiston Milliy statistika qo'mitasi matbuot xizmati uch
 Quyida OAVda chiqqan materiallar ro'yxati (sarlavha va parcha). Har birining qo'mitaga, uning ma'lumotlariga
 yoki O'zbekiston statistikasiga nisbatan ohangini baholab ber.
 
-"negativ" — agar material qo'mitani yoki uning ma'lumotlarini tanqid qilsa, ishonchsizlik bildirsa, raqamlarni
-shubha ostiga qo'ysa, rasmiy raqamlar bilan boshqa manbalar o'rtasidagi ziddiyatni ko'rsatsa, O'zbekistonning
-statistika yoki ochiq ma'lumotlar reytingidagi pasayishi, statistik shaffoflik yetishmasligi haqida bo'lsa.
-Oddiy yomon iqtisodiy ko'rsatkich (narx oshdi, eksport kamaydi) o'zi negativ EMAS — faqat qo'mitaga yoki
-ma'lumotlar ishonchliligiga qaratilgan tanqid negativ.
+"negativ" — agar material:
+- qo'mitani, uning ma'lumotlari yoki usullarini tanqid qilsa, ishonchsizlik bildirsa;
+- rasmiy statistik raqamlarni (kim e'lon qilganidan qat'i nazar) shubha ostiga qo'ysa, rasmiy raqamlar
+  bilan boshqa manbalar (xalqaro tashkilotlar, ekspertlar) o'rtasidagi ziddiyatni ko'rsatsa, mansabdorning
+  raqamlarga oid bayonotini tanqidiy tahlil qilsa;
+- O'zbekistonning statistika, ochiq ma'lumotlar yoki shaffoflik reytingidagi pasayishi haqida bo'lsa.
+Oddiy yomon iqtisodiy ko'rsatkich (narx oshdi, eksport kamaydi) o'zi negativ EMAS.
 
 Faqat JSON qaytar: {"negativ": [{"i": raqam, "sabab": "o'zbekcha qisqa izoh"}]} — negativ bo'lmasa bo'sh ro'yxat."""
 
