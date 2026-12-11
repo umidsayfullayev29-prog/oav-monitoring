@@ -3,6 +3,8 @@ Hech narsa yubormaydi. Ishga tushirish: tekshir.yml, mode=ohang:<kun>."""
 import datetime as dt
 import html
 import json
+import logging
+import time
 import os
 import re
 import sys
@@ -12,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from monitor import ai  # noqa: E402
 
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 days = int((os.environ.get("MODE", "ohang:3").split(":") + ["3"])[1] or 3)
 since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=days)).isoformat()
 recs = []
@@ -24,7 +27,10 @@ neg = 0
 for i in range(0, len(recs), 40):
     part = recs[i:i + 40]
     items = [(r.get("title") or "", re.sub(r"<[^>]+>", "", html.unescape(r.get("snippet") or ""))) for r in part]
+    if i:
+        time.sleep(20)
     res = ai.tone_batch(items)
+    print("qism", i, "javob:", res)
     if res is None:
         print("Gemini javob bermadi (qism", i, ")")
         continue
