@@ -21,6 +21,21 @@ LOOSE = re.compile(
     r"|(biznes|aholi|бизнес|аҳоли)\w*\s+ro.?yxatga\s+ol|(бизнес|аҳоли)\w*\s+рўйхатга\s+ол|перепис\w*\s+(бизнес|населен)"
     r"|business\s+census|population\s+census", re.I)
 
+OPEN = len(sys.argv) > 2 and sys.argv[2] == "open"
+if OPEN:   # ochiq ma'lumotlar bo'yicha (O'zbekiston bilan) — hammasi, yuborilgani ham ko'rsatiladi
+    from monitor.textutil import OPEN_DATA, norm  # noqa: E402
+    _od = OPEN_DATA
+
+    RAW_OPEN = re.compile(r"open\s*data|ochiq\s+ma\S{0,2}lumot|очиқ\s+маълумот|открыт\w*\s+данн|data\.egov|opendata", re.I)
+
+    class _L:
+        @staticmethod
+        def search(t):
+            if not kw.has_marker(norm(t or "")):
+                return None
+            return RAW_OPEN.search(t or "")
+    LOOSE = _L
+
 sent = [json.loads(l) for l in open(ROOT / "data/found.jsonl", encoding="utf-8")]
 sent_urls = {r["url"].lower().rstrip("/") for r in sent}
 norm_t = lambda s: re.sub(r"\W+", "", (s or "").lower())[:60]
@@ -74,14 +89,18 @@ with cf.ThreadPoolExecutor(16) as ex:
             if not m0:
                 continue
             u = f"https://t.me/{p['post']}".lower()
-            if u in sent_urls or norm_t(tg_title(text)) in sent_titles:
+            was = u in sent_urls or norm_t(tg_title(text)) in sent_titles
+            if was and not OPEN:
                 continue
             m = kw.match(text, title=tg_title(text), local=True)
-            why = "mos kelmadi" if not m else ("shubhali (lichkaga)" if m[0] == "shubhali" else m[0] + " — lekin kanalda yo'q")
+            why = "YUBORILGAN" if OPEN and was else "mos kelmadi" if not m else ("shubhali (lichkaga)" if m[0] == "shubhali" else m[0] + " — lekin kanalda yo'q")
             n = SUBS.get(c)
             why += f" | obunachi: {n if n is not None else '?'}" + (" (<5000)" if n is not None and n < 5000 else "")
             rows.append(("Telegram", p["date"], u, tg_title(text)[:110], why, snippet(text, m0.start(), m0.end(), 110)))
 
+QUERIES_OPEN = [("\"open data\" Uzbekistan", "en"), ("\"Open Data Inventory\" Uzbekistan", "en"),
+                ("\"открытые данные\" Узбекистан", "ru"), ("\"ochiq ma'lumotlar\"", "uz"),
+                ("\"очиқ маълумотлар\"", "uz"), ("ODIN Узбекистан", "ru")]
 QUERIES = [("\"Milliy statistika qo'mitasi\"", "uz"), ("\"Миллий статистика қўмитаси\"", "uz"),
            ("\"комитет по статистике\" Узбекистан", "ru"), ("Нацкомстат", "ru"),
            ("\"Statistics Committee\" Uzbekistan", "en"), ("\"biznesni ro'yxatga olish\"", "uz"),
@@ -89,9 +108,9 @@ QUERIES = [("\"Milliy statistika qo'mitasi\"", "uz"), ("\"Миллий стат�
 REG = {"uz": ("uz", "UZ", "UZ:uz"), "ru": ("ru", "RU", "RU:ru"), "en": ("en-US", "US", "US:en")}
 import urllib.parse as up
 seen = set()
-for q, lang in QUERIES:
+for q, lang in (QUERIES_OPEN if OPEN else QUERIES):
     hl, gl, ceid = REG[lang]
-    url = "https://news.google.com/rss/search?" + up.urlencode({"q": q + " when:2d", "hl": hl, "gl": gl, "ceid": ceid})
+    url = "https://news.google.com/rss/search?" + up.urlencode({"q": q + f" when:{max(2, HOURS // 24)}d", "hl": hl, "gl": gl, "ceid": ceid})
     try:
         _, t = web.fetch(url, 20)
     except Exception as e:  # noqa
@@ -106,18 +125,19 @@ for q, lang in QUERIES:
             continue
         base = re.sub(r"\s+-\s+[^-]+$", "", title)
         k = norm_t(base)
-        if k in seen or k in sent_titles:
+        if k in seen or (k in sent_titles and not OPEN):
             continue
         seen.add(k)
         if any(norm_t(r.get("title"))[:40] == k[:40] for r in sent if r.get("source", "").endswith(host or "#")):
             continue
-        rows.append(("Google/" + (host or "?"), d, e.get("link", ""), base[:110], "sarlavha kanalda yo'q", ""))
+        rows.append(("Google/" + (host or "?"), d, e.get("link", ""), base[:110],
+                     "YUBORILGAN" if k in sent_titles else "sarlavha kanalda yo'q", ""))
     time.sleep(2)
 
 rows.sort(key=lambda r: (r[0] != "Telegram", r[1] or NOW))
 out = [f"# Tushib qolganlar: oxirgi {HOURS} soat ({SINCE:%d.%m %H:%M} UTC dan)", "",
        f"Telegram kanallari: {len(chans)}, o'qib bo'lmagan yangi formatdagi postlar: {unread}", ""]
 for s, d, u, t, why, sn in rows:
-    out.append(f"- [{s}] {d:%d.%m %H:%M} | {why} | {t} | {u}" + (f"\n  > {sn}" if sn else ""))
+    out.append(f"- [{s}] {(d.strftime('%d.%m %H:%M') if d else '?')} | {why} | {t} | {u}" + (f"\n  > {sn}" if sn else ""))
 Path(ROOT / "data/tushgan.md").write_text("\n".join(out), "utf-8")
 print("\n".join(out))
