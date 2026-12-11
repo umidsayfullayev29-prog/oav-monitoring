@@ -24,7 +24,10 @@ WHY_AGENCY = "Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kana
 WHY_OPEN = "Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga"
 
 # Vaqtincha kuzatuv: O'zbekiston ochiq ma'lumotlar reytingi (faqat egasiga, kanalga emas)
-OPEN_DATA = re.compile(r"ochiq\s+ma.?lumot|очиқ\s+маълумот|открыт\w*\s+данн|open\s+data|data\.egov\.uz|opendata")
+OPEN_DATA = re.compile(
+    r"open\s*data|opendata|data\.egov\.uz|\bodin\b|открытост\w*\s+данн|ochiq\s+ma.?lumotlar\s+(portal|reyting|indeks)"
+    r"|(ochiq\s+ma.?lumot|очиқ\s+маълумот|открыт\w*\s+данн)\w*.{0,60}(reyting|рейтинг|indeks|индекс|portal|портал)"
+    r"|(reyting|рейтинг|indeks|индекс)\w*.{0,60}(ochiq\s+ma.?lumot|очиқ\s+маълумот|открыт\w*\s+данн)")
 
 NOT_OURS = re.compile(r"davlat\s+qarz|давлат\s+қарз|госдолг|государственн\w+\s+долг|public\s+debt|government\s+debt|sovereign\s+debt|debt\s+ratio|tashqi\s+qarz|ташқи\s+қарз|внешн\w+\s+долг")
 CENSUS_SOURCE = re.compile(

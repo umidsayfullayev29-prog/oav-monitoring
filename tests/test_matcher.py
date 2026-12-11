@@ -221,3 +221,11 @@ def test_tone_batch_parsing(monkeypatch):
     assert ai.tone_batch([("a", "b"), ("c", "d")]) == {1: "raqamlarga shubha"}
     monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60, key=None: None)
     assert ai.tone_batch([("a", "b")]) is None
+
+
+def test_open_data_generic_phrase_ignored():
+    t = "Ўзбекистонда энергетика ислоҳоти ҳақида очиқ маълумот кўзга ташланмади. Метан заправкалар ёпилди."
+    assert M.match(t, title="Энергетика", local=True) is None
+    t2 = "Ўзбекистон очиқ маълумотлар рейтингида 30 поғона пастлади."
+    m = M.match(t2, title="Рейтинг", local=True)
+    assert m and m[0] == "shubhali"
