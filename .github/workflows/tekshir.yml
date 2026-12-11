@@ -69,7 +69,7 @@ jobs:
       - if: ${{ startsWith(inputs.mode, 'ohang') }}
         run: python tools/ohang.py
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_OHANG_KEY: ${{ secrets.GEMINI_OHANG_KEY }}
           MODE: ${{ inputs.mode }}
       - if: ${{ inputs.mode == 'haftalik' }}
         run: python tools/haftalik_yubor.py

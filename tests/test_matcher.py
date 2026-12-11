@@ -216,8 +216,8 @@ def test_doubt_reason_text():
 
 def test_tone_batch_parsing(monkeypatch):
     from monitor import ai
-    monkeypatch.setenv("GEMINI_API_KEY", "x")
-    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60: {"negativ": [{"i": 1, "sabab": "raqamlarga shubha"}, {"i": 9}]})
+    monkeypatch.setenv("GEMINI_OHANG_KEY", "x")
+    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60, key=None: {"negativ": [{"i": 1, "sabab": "raqamlarga shubha"}, {"i": 9}]})
     assert ai.tone_batch([("a", "b"), ("c", "d")]) == {1: "raqamlarga shubha"}
-    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60: None)
+    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60, key=None: None)
     assert ai.tone_batch([("a", "b")]) is None

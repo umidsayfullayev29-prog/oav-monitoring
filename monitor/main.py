@@ -1134,6 +1134,10 @@ class Run:
             self.cleanup_and_save()
             return
         self.send()
+        try:
+            self.tone_check()
+        except Exception as e:      # ohang tekshiruvi xatosi asosiy ishni buzmasin
+            log.warning("Ohang tekshiruvi xatosi: %s", e)
         self.persist_found()
         self.daily_summary()
         self.weekly_summary()
@@ -1165,7 +1169,6 @@ class Run:
             if r.get("alt_of"):
                 group.setdefault(r["alt_of"], []).append(r)
         self.pending.sort(key=lambda r: r.get("date") or r.get("found_at") or "")
-        self.tone_check(self.pending[:MAX_SEND])
         sent = to_dm = 0
         rest = []
         for r in self.pending:
@@ -1191,9 +1194,8 @@ class Run:
                     self.found_keys.add(h(web.norm_url(url)))
                     cand["sent_as"] = url
                 ok = bool(ch.send(channel_text(cand, url), silent=True, preview_url=url))
-                if ok and r.get("neg"):
-                    dm.send("🔴 <b>Negativ</b>: <i>" + html.escape(r["neg"]) + "</i>\n(kanalga yuborildi)\n"
-                            + format_message(cand), silent=False, preview_url=url)
+                if ok:
+                    self.tone_queue(cand, "kanalga yuborilgan")
                 if ok and cand.get("notify_dm"):
                     dm.send("🤖 <i>Gemini: " + html.escape(cand.get("ai_reason", "")) + "</i>\n" + format_message(cand),
                             silent=silent, preview_url=url)
@@ -1203,10 +1205,9 @@ class Run:
                     continue
                 why = "Kanalga yuborib bo'lmadi (bot admin emasmi?)"
             text = (f"⚠️ <i>{html.escape(why)}</i>\n" if why else "") + format_message(cand)
-            if r.get("neg"):
-                text = "🔴 <b>Negativ</b>: <i>" + html.escape(r["neg"]) + "</i>\n" + text
             if dm.send(text, silent=silent, preview_url=cand["url"] if cand.get("layer") == "Telegram" else None):
                 to_dm += 1
+                self.tone_queue(cand, "sizga yuborilgan")
             else:
                 r["tries"] = r.get("tries", 0) + 1
                 if r["tries"] < 5:
@@ -1218,27 +1219,44 @@ class Run:
         self.alt_queue = []
         log.info("Telegram: kanalga %d, egasiga %d, navbatda qoldi %d", sent, to_dm, len(rest))
 
-    def tone_check(self, recs):
-        """Yuboriladiganlar ohangini bitta Gemini so'rovi bilan baholaydi; negativlarga r["neg"] qo'yiladi.
-        Xato yoki kalit yo'q bo'lsa — hech narsa o'zgarmaydi (yuborish odatdagidek)."""
-        todo = [r for r in recs if "tone" not in r and r.get("kind") != "gemini"]
-        if not todo or not ai.available():
+    def tone_queue(self, r, where):
+        if r.get("kind") == "gemini":
             return
-        items = [(r.get("title") or "", re.sub(r"<[^>]+>", "", html.unescape(r.get("snippet") or "")))
-                 for r in todo]
-        res = ai.tone_batch(items)
+        q = self.meta.setdefault("tone_pending", [])
+        q.append({"k": r.get("k"), "url": r.get("url"), "title": (r.get("title") or "")[:200],
+                  "source": r.get("source"), "where": where,
+                  "snip": re.sub(r"<[^>]+>", "", html.unescape(r.get("snippet") or ""))[:500]})
+        del q[:-120]
+
+    def tone_check(self, force=False):
+        """Yuborilganlar ohangini Gemini bilan baholaydi (alohida kalit GEMINI_OHANG_KEY).
+        Bepul tarif kuniga 20 so'rov — shuning uchun navbat to'planib, ~75 daqiqada bir marta bitta so'rov.
+        Negativlar egasiga alohida xabar bo'lib boradi va data/negativ.jsonl'ga yoziladi."""
+        q = self.meta.get("tone_pending") or []
+        if not q or not ai.tone_available():
+            return
+        last = self.meta.get("tone_last")
+        if not force and last and NOW - dt.datetime.fromisoformat(last) < dt.timedelta(minutes=TONE_GAP_MIN):
+            return
+        part = q[:60]
+        res = ai.tone_batch([(x["title"], x["snip"]) for x in part])
+        self.meta["tone_last"] = NOW.isoformat(timespec="seconds")
         if res is None:
-            log.info("Ohang tekshiruvi: Gemini javob bermadi")
+            log.info("Ohang tekshiruvi: Gemini javob bermadi, navbatda %d", len(q))
             return
-        for i, r in enumerate(todo):
-            r["tone"] = "negativ" if i in res else "ok"
-            if i in res:
-                r["neg"] = res[i] or "tanqidiy material"
-                with (DATA / "negativ.jsonl").open("a", encoding="utf-8") as f:   # haftalik ko'rib chiqish uchun
-                    f.write(json.dumps({"k": r.get("k"), "url": r.get("url"), "title": r.get("title"),
-                                        "source": r.get("source"), "kind": r.get("kind"), "neg": r["neg"],
-                                        "at": NOW.isoformat(timespec="seconds")}, ensure_ascii=False) + "\n")
-        log.info("Ohang tekshiruvi: %d ta, negativ %d", len(todo), len(res))
+        self.meta["tone_pending"] = q[len(part):]
+        log.info("Ohang tekshiruvi: %d ta, negativ %d", len(part), len(res))
+        if not res:
+            return
+        dm = Telegram(os.environ.get("TG_BOT_TOKEN"), os.environ.get("TG_CHAT_ID"))
+        DATA.mkdir(exist_ok=True)
+        with (DATA / "negativ.jsonl").open("a", encoding="utf-8") as f:
+            for i, why in sorted(res.items()):
+                x = part[i]
+                f.write(json.dumps(dict(x, neg=why, at=NOW.isoformat(timespec="seconds")), ensure_ascii=False) + "\n")
+                dm.send(f"🔴 <b>Negativ</b> ({x['where']}): <i>{html.escape(why or 'tanqidiy material')}</i>\n"
+                        f"<a href=\"{html.escape(x['url'])}\">{html.escape(x['title'] or x['url'])}</a>\n"
+                        f"{html.escape(x.get('source') or '')}", silent=False, preview_url=x["url"])
 
     def _tg_preferred(self, r):
         return r.get("layer") == "Telegram" and ver.outlet(r) in getattr(self, "tg_prefer", set())
@@ -1552,6 +1570,9 @@ def tg_title(text):
         if len(re.findall(r"[^\W\d_]", core)) >= 8 and len(core.split()) >= 2:
             return line[:150]
     return (lines[0] if lines else "")[:150]
+
+
+TONE_GAP_MIN = 75     # 24*60/75 ≈ 19 so'rov kuniga (bepul tarif: 20)
 
 
 def problem_reason(r):

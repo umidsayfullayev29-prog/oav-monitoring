@@ -76,10 +76,10 @@ def _discover(s, key):
     return [x[-1] for x in out]
 
 
-def generate(body, session=None, timeout=60):
+def generate(body, session=None, timeout=60, key=None):
     """Gemini generateContent; JSON javobni dict qilib qaytaradi yoki None.
     Model topilmasa (404) xabardagi tavsiya va ListModels orqali boshqasini o'zi tanlaydi."""
-    key = os.environ.get("GEMINI_API_KEY")
+    key = key or os.environ.get("GEMINI_API_KEY")
     if not key:
         return None
     s = session or requests.Session()
@@ -152,15 +152,23 @@ Oddiy yomon iqtisodiy ko'rsatkich (narx oshdi, eksport kamaydi) o'zi negativ EMA
 Faqat JSON qaytar: {"negativ": [{"i": raqam, "sabab": "o'zbekcha qisqa izoh"}]} — negativ bo'lmasa bo'sh ro'yxat."""
 
 
+def tone_available():
+    return bool(os.environ.get("GEMINI_OHANG_KEY", "").strip())
+
+
 def tone_batch(items, session=None, timeout=60):
     """items: [(sarlavha, parcha)] -> {indeks: sabab} faqat negativlar uchun; xato bo'lsa None.
     Bitta yugurishdagi hamma topilma bitta so'rovda — kunlik limitni tejash uchun."""
-    if not items or not available():
-        return {} if not items else None
+    # Alohida kalit (boshqa Google loyihasi): bepul tarif kuniga 20 so'rov — asosiy kalit
+    # Telegram kanallarini Gemini bilan tekshirishga yetishi kerak, shuning uchun bo'linmaydi.
+    if not items:
+        return {}
+    if not tone_available():
+        return None
     lines = [f"{i}. {t[:200]} — {p[:500]}" for i, (t, p) in enumerate(items)]
     body = {"contents": [{"role": "user", "parts": [{"text": TONE_PROMPT + "\n\n" + "\n".join(lines)}]}],
             "generationConfig": {"temperature": 0, "responseMimeType": "application/json"}}
-    d = generate(body, session, timeout)
+    d = generate(body, session, timeout, key=os.environ["GEMINI_OHANG_KEY"].strip())
     if not isinstance(d, dict):
         return None
     out = {}

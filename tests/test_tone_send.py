@@ -31,10 +31,10 @@ def test_negative_goes_to_owner_and_reasons(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "DATA", tmp_path)
     monkeypatch.setattr(main.time, "sleep", lambda x: None)
     monkeypatch.setenv("TG_CHAT_ID", "DM")
-    monkeypatch.setenv("GEMINI_API_KEY", "x")
-    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60: {"negativ": [{"i": 0, "sabab": "raqamlarga shubha"}]})
+    monkeypatch.setenv("GEMINI_OHANG_KEY", "x")
+    monkeypatch.setattr(ai, "generate", lambda body, s=None, t=60, key=None: {"negativ": [{"i": 0, "sabab": "raqamlarga shubha"}]})
     run = main.Run.__new__(main.Run)
-    run.new_found, run.recent, run.found_keys = [], [], set()
+    run.new_found, run.recent, run.found_keys, run.meta = [], [], set(), {}
     run.pending = [_rec("a", "Statistika raqamlari shubhali"), _rec("b", "Oddiy xabar"),
                    _rec("c", "Qarz", kind="shubhali", why="Mavzu davlat qarzi — tekshiring")]
     run.tg_prefer = set()
@@ -42,7 +42,16 @@ def test_negative_goes_to_owner_and_reasons(monkeypatch, tmp_path):
     run.send()
     ch = [t for c, t in FakeTG.log if c == "CH"]
     dm = [t for c, t in FakeTG.log if c == "DM"]
-    assert len(ch) == 2
-    assert any("Negativ" in t and "raqamlarga shubha" in t for t in dm)
-    assert any("Mavzu davlat qarzi" in t for t in dm)
+    assert len(ch) == 2 and len(dm) == 1 and "Mavzu davlat qarzi" in dm[0]
+    assert len(run.meta["tone_pending"]) == 3
+    run.tone_check()
+    dm = [t for c, t in FakeTG.log if c == "DM"]
+    assert len(dm) == 2 and "Negativ" in dm[1] and "raqamlarga shubha" in dm[1] and "kanalga yuborilgan" in dm[1]
+    assert run.meta["tone_pending"] == []
     assert (tmp_path / "negativ.jsonl").read_text().count("raqamlarga shubha") == 1
+    # 75 daqiqa o'tmagan — qayta so'ralmaydi
+    run.meta["tone_pending"] = [run.meta.get("x") or {"title": "t", "snip": "s", "url": "u", "where": "w"}]
+    called = []
+    monkeypatch.setattr(ai, "generate", lambda *a, **k: called.append(1))
+    run.tone_check()
+    assert not called

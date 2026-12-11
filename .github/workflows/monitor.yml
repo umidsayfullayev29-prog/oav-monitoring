@@ -49,6 +49,7 @@ jobs:
           ARCHIVE_CHAT: '@statistikaoav'
           FORCE_WEEKLY: ${{ inputs.haftalik && '1' || '' }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_OHANG_KEY: ${{ secrets.GEMINI_OHANG_KEY }}
           # yangi formatdagi Telegram postlari uchun (alohida sessiya — gazetaniki emas)
           TG_API_ID: ${{ secrets.TG_API_ID }}
           TG_API_HASH: ${{ secrets.TG_API_HASH }}
