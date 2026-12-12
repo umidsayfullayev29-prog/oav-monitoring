@@ -15,7 +15,9 @@ sys.path.insert(0, str(ROOT))
 from monitor import web  # noqa: E402
 from monitor.main import EXCLUDE_TG, TZ  # noqa: E402
 
-START = dt.datetime(2026, 11, 1, tzinfo=TZ)
+import os  # noqa: E402
+# Boshlanish sanasi: TG_YANGI_START=2026-12-01 (standart — 1-noyabr)
+START = dt.datetime.fromisoformat(os.environ.get("TG_YANGI_START") or "2026-11-01").replace(tzinfo=TZ)
 QF = ROOT / "data/tg_yangi_queue.json"
 BUDGET = float(sys.argv[1]) if len(sys.argv) > 1 else 38 * 60
 MIN_SUBS = 5000

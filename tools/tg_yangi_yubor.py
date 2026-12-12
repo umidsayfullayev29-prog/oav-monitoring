@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from monitor.main import (DATA, CHANNEL_START, ARCHIVE_CHAT, problem_reason, channel_text, NOW)  # noqa: E402
+from monitor.main import (DATA, CHANNEL_START, ARCHIVE_CHAT, problem_reason, channel_text, NOW, outlet_tk)  # noqa: E402
 from monitor import versions as ver  # noqa: E402
 from monitor.telegram import Telegram  # noqa: E402
 
@@ -35,7 +35,9 @@ def load(p):
 
 
 def keys(r):
-    return {r["k"]} | set(r.get("xk") or []) | ({r["tk"]} if r.get("tk") else set())
+    # sarlavha faqat shu nashr ichida takror: boshqa kanal ko'chirgani — alohida chiqish
+    o = r.get("outlet") or ver.site_key(r.get("url") or "")
+    return {r["k"]} | set(r.get("xk") or []) | ({outlet_tk(o, r["tk"])} if r.get("tk") else set())
 
 
 new_p = DATA / "bf" / "tg_yangi.jsonl"
@@ -47,7 +49,7 @@ for r in load(new_p):
         new.append(r)
 
 known = load(DATA / "found.jsonl")
-for fp in sorted((DATA / "bf").glob("*.jsonl")):
+for fp in sorted(DATA.glob("bf*/*.jsonl")):
     if fp.name != new_p.name:
         known += load(fp)
 known_keys = set()

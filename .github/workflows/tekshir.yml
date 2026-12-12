@@ -45,8 +45,10 @@ jobs:
           MODE: ${{ inputs.mode }}
       - if: ${{ inputs.mode == 'tg-nomlar' }}
         run: python tools/tg_nomlar.py
-      - if: ${{ inputs.mode == 'tg-yangi-skan' }}
+      - if: ${{ startsWith(inputs.mode, 'tg-yangi-skan') }}
         run: python tools/tg_yangi_skan.py
+        env:
+          TG_YANGI_START: ${{ inputs.mode == 'tg-yangi-skan' && '' || '2026-12-01' }}
       - if: ${{ inputs.mode == 'tg-yangi-format' }}
         run: python tools/tg_unsupported.py
       - if: ${{ startsWith(inputs.mode, 'html:') }}
