@@ -201,7 +201,7 @@ POST_NAV = re.compile(r"\b(?:Ş|Sh|Ш)(?:u|у)\s+(?:postdan|постдан)\s+(?
 TAIL_LINE = re.compile(r"^(?:комментарии|комментарии \(\d+\)|поделиться|читайте также|похожие (?:новости|статьи)|"
                        r"другие новости|по теме|izohlar|ulashish|fikrlar|mavzuga oid|boshqa yangiliklar|"
                        r"izoh qoldiring|shuningdek o.qing|изоҳлар|улашиш|мавзуга оид|бошқа янгиликлар|"
-                       r"comments|share|related news|read also|more news)\s*:?$", re.I)
+                       r"comments|share|related news|read also|more news|source link)\s*:?$", re.I)
 
 
 def _cut_tail(body):

@@ -109,3 +109,10 @@ def test_generic_site_title_replaced():
     html2 = html.replace("<h1>Transport xizmatlari 181,9 trillion soʻmga yetdi</h1>", "")
     t2 = web.extract_article(html2)["title"]
     assert "Latest News" not in t2
+
+
+def test_source_link_tail_cut():
+    from monitor import web
+    body = ("Prezident ta'lim sohasidagi o'zgarishlar haqida gapirdi. " * 10 + "\nSource link\nMahalliy\nPublished\non\nBy\n"
+            "Milliy statistika qo'mitasi ma'lumotlariga ko'ra, xizmatlar hajmi 39,9 trln so'm.")
+    assert "statistika" not in web._cut_tail(body)
