@@ -45,6 +45,14 @@ for url in sys.argv[1:]:
             body = soup.get_text(" ", strip=True)
             i = body.find("комитет")
             print("  sahifa matnida 'комитет':", i, body[max(0, i - 150):i + 100] if i >= 0 else "")
+        try:   # monitoringning to'liq maqola bosqichi (yopiq maqola qoidasi va h.k.)
+            r.site_domains = set(sites)
+            r.mark_checked = lambda u: None
+            r.add_found = lambda **k: print("  handle_article ->", k["kind"], getattr(k["kind"], "why", None))
+            r.handle_article({"url": url, "source": site["domain"], "layer": "sayt", "title": "", "date": None}, a)
+            print("  handle_article tugadi")
+        except Exception as e:  # noqa
+            print("  handle_article XATO:", repr(e))
         m = kw.match(t, title=a.get("title") or "")
         print("  moslik:", m[:2] if m else None, "|", snippet(t, m[2], m[3], 80) if m else t[-300:].replace("\n", " "))
     except Exception as e:  # noqa
