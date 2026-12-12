@@ -14,8 +14,11 @@ with sent_p.open("a") as f:
     for it in items:
         if it["url"] in sent:
             continue
-        lines = [html.escape(it["url"]), f"📰 <b>{html.escape(it['title'])}</b>"]
-        if it.get("date"):
+        if it.get("tg"):     # Telegram posti: monitoring formati (havola + vaqt)
+            lines = [html.escape(it["url"]), it["tg"]]
+        else:
+            lines = [html.escape(it["url"]), f"📰 <b>{html.escape(it['title'])}</b>"]
+        if it.get("date") and not it.get("tg"):
             y, m, d = it["date"].split("-")
             lines.append(f"🗓 {d}.{m}.{y}")
         mid = ch.send("\n".join(lines), silent=True, preview_url=it["url"])
