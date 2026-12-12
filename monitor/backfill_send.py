@@ -67,9 +67,12 @@ def main():
     manual = {h(web.norm_url(u)) for u in man_p.read_text("utf-8").split()} if man_p.exists() else set()
     # kanalga jonli monitoring yuborganlar (qayta ko'rish davomida yuborilganlari ham)
     live = set()
+    live_recs = {}      # nashr -> kanalga ketgan yozuvlar (boshqa til versiyasi / o'z kanali solishtiriladi)
     for r in load(DATA / "found.jsonl"):
         if (r.get("found_at") or "") >= CHANNEL_START and r.get("kind") != "taxminiy" \
                 and "news.google." not in (r.get("url") or ""):
+            r.setdefault("outlet", ver.site_key(r["url"]))
+            live_recs.setdefault(r["outlet"], []).append(r)
             live.add(r.get("k"))
             live.update(r.get("xk") or [])
             if r.get("tk"):
@@ -92,6 +95,9 @@ def main():
     chosen, review = [], []
     for root, grp in groups.items():
         # kanalga allaqachon ketgan (jonli monitoring yoki oldingi qayta ko'rish) xabarning boshqa versiyasi
+        if any(any(ver.same_story(x, o) for o in live_recs.get(x.get("outlet") or ver.site_key(x["url"]), []))
+               for x in grp):
+            continue    # shu nashrning shu xabari (boshqa tilda yoki o'z kanalida) kanalga allaqachon ketgan
         if any(x["k"] in live or (x.get("tk") and okey(x) in live) or x["k"] in sent or x["k"] in manual
                or any(web.norm_url(u) and h(web.norm_url(u)) in manual for u in x.get("links") or [])
                for x in grp):
