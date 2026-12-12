@@ -40,6 +40,9 @@ sent = [json.loads(l) for l in open(ROOT / "data/found.jsonl", encoding="utf-8")
 sent_urls = {r["url"].lower().rstrip("/") for r in sent}
 norm_t = lambda s: re.sub(r"\W+", "", (s or "").lower())[:60]
 sent_titles = {norm_t(r.get("title")) for r in sent if r.get("title")}
+# Telegram: bir xil matn boshqa kanalda — alohida chiqish, shuning uchun sarlavha faqat shu kanal ichida solishtiriladi
+sent_tg_titles = {(r["url"].lower().split("/")[3], norm_t(r.get("title"))) for r in sent
+                  if r.get("title") and "t.me/" in r.get("url", "")}
 
 rows, unread = [], 0
 chans = [c.strip().lstrip("@").lower() for c in (src.get("telegram_channels") or []) + (src.get("telegram_channels_filtered") or [])]
@@ -89,7 +92,7 @@ with cf.ThreadPoolExecutor(16) as ex:
             if not m0:
                 continue
             u = f"https://t.me/{p['post']}".lower()
-            was = u in sent_urls or norm_t(tg_title(text)) in sent_titles
+            was = u in sent_urls or (p["post"].split("/")[0].lower(), norm_t(tg_title(text))) in sent_tg_titles
             if was and not OPEN:
                 continue
             m = kw.match(text, title=tg_title(text), local=True)

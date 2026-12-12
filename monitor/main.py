@@ -136,6 +136,10 @@ def msg_text(cl, peer, msg):
     return text, links
 
 
+def outlet_tk(outlet: str, tk: str) -> str:
+    return f"{outlet}|{tk}"
+
+
 def title_key(title: str) -> str:
     t = norm(re.sub(r"\s+[-–—|]\s+[^-–—|]{2,60}$", "", title or ""))  # " - Manba" qismini olib tashlash
     t = re.sub(r"[^\w\s]", "", t)
@@ -184,6 +188,7 @@ class Run:
                 self.found_keys.add(r.get("k"))
                 if r.get("tk"):
                     self.found_keys.add(r["tk"])
+                    self.found_keys.add(outlet_tk(r.get("outlet") or ver.site_key(r.get("url") or ""), r["tk"]))
                 for x in r.get("xk") or []:
                     self.found_keys.add(x)
                 if not BF_SINCE and (r.get("found_at") or "") >= lim4 and (r.get("nums") or r.get("img")):
@@ -213,7 +218,10 @@ class Run:
         nu = web.norm_url(url)
         k = h(nu)
         tk = title_key(title)
-        if k in self.found_keys or (tk and tk in self.found_keys):
+        # Bir xil sarlavha faqat SHU nashr ichida takror hisoblanadi: boshqa sayt yoki kanal
+        # (masalan, qo'mita xabarini so'zma-so'z ko'chirgan kanal) — alohida chiqish.
+        otk = outlet_tk(outlet or ver.site_key(url), tk) if tk else ""
+        if k in self.found_keys or (otk and otk in self.found_keys):
             return False
         if web.host_of(url) in EXCLUDE_HOSTS:
             return False
@@ -235,6 +243,7 @@ class Run:
             self.found_keys.add(x)
         if tk:
             self.found_keys.add(tk)
+            self.found_keys.add(otk)
         rec = {
             "k": k, "tk": tk, "url": url, "title": title, "source": source,
             "keyword": keyword, "kind": kind, "snippet": snip, "layer": layer,
