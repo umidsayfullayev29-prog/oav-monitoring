@@ -1385,6 +1385,23 @@ class Run:
                 src = "t.me/" + q["url"].split("t.me/")[1].split("/")[0] if host == "t.me" else host
                 out.append({"url": q["url"], "title": q.get("title", ""), "source": src,
                             "layer": q.get("via") or "qo'lda", "found_at": q.get("sent_at")})
+        # Qayta ko'rib chiqish (orqaga) bilan kanalga yuborilganlar: chiqqan sanasi bo'yicha sanaladi
+        bs = DATA / "backfill_sent.txt"
+        sent_k = set(bs.read_text("utf-8").split()) if bs.exists() else set()
+        seen = set()
+        for fp in sorted(DATA.glob("bf*/*.jsonl")):
+            for line in fp.read_text("utf-8").splitlines():
+                try:
+                    r = json.loads(line)
+                    t = dt.datetime.fromisoformat(r.get("date") or "")
+                except (json.JSONDecodeError, ValueError):
+                    continue
+                if r.get("k") not in sent_k or r["k"] in seen:
+                    continue
+                t = t.astimezone(TZ) if t.tzinfo else t.replace(tzinfo=TZ)
+                if start <= t <= end:
+                    seen.add(r["k"])
+                    out.append(dict(r, layer=(r.get("layer") or "?") + " (orqaga)"))
         return out
 
     def weekly_lines(self, now=None):
