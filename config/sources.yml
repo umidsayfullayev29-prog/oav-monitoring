@@ -216,7 +216,7 @@ sites:
   - {domain: ulysmedia.kz, pages: ['/']}
   - {domain: knews.kg, pages: ['/']}
   - {domain: kultura.uz, pages: ['/']}
-  - {domain: tazabek.kg, pages: ['/']}
+  - {domain: tazabek.kg, pages: ['/', '/ca/']}
   - {domain: aqt.uz, pages: ['/']}
   - {domain: demokrat.uz, pages: ['/']}
   - {domain: onews.uz, pages: ['/']}
