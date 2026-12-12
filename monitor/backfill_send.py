@@ -62,6 +62,9 @@ def main():
         recs.append(r)
     sent_p = DATA / "backfill_sent.txt"
     sent = set(sent_p.read_text("utf-8").split()) if sent_p.exists() else set()
+    # qo'lda yuborilganlar (manual_sent.txt — havolalar): kalitga aylantiriladi
+    man_p = DATA / "manual_sent.txt"
+    manual = {h(web.norm_url(u)) for u in man_p.read_text("utf-8").split()} if man_p.exists() else set()
     # kanalga jonli monitoring yuborganlar (qayta ko'rish davomida yuborilganlari ham)
     live = set()
     for r in load(DATA / "found.jsonl"):
@@ -89,7 +92,9 @@ def main():
     chosen, review = [], []
     for root, grp in groups.items():
         # kanalga allaqachon ketgan (jonli monitoring yoki oldingi qayta ko'rish) xabarning boshqa versiyasi
-        if any(x["k"] in live or (x.get("tk") and okey(x) in live) or x["k"] in sent for x in grp):
+        if any(x["k"] in live or (x.get("tk") and okey(x) in live) or x["k"] in sent or x["k"] in manual
+               or any(web.norm_url(u) and h(web.norm_url(u)) in manual for u in x.get("links") or [])
+               for x in grp):
             continue
         ok = [x for x in grp if not problem_reason(x) and (x.get("date") or x.get("layer") == "Telegram")]
         if not ok:
