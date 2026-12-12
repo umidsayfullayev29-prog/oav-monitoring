@@ -93,6 +93,11 @@ def test_paywalled_stat_article_goes_to_dm(monkeypatch):
     art2 = dict(art, title="Azerbaijan and Uzbekistan discuss strategic alliance")
     r.handle_article(c, art2)
     assert not got
+    # 2026-12-09 dan: "Trend\xa0Premium · Subscriber‑only" (bo'linmas probel)
+    got.clear()
+    art3 = dict(art, text="Trend\xa0Premium · Subscriber\u2011only\nUnlock this report\xa0— and 25+ daily briefings")
+    r.handle_article(c, art3)
+    assert got and got[0]["kind"] == "shubhali"
 
 
 def test_generic_site_title_replaced():

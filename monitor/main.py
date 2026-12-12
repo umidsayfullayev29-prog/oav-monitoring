@@ -142,7 +142,7 @@ def title_key(title: str) -> str:
     return h(" ".join(t.split()[:14])) if len(t) > 15 else ""
 
 
-PAYWALL = re.compile(r"Trend Premium|Get full access to Premium coverage", re.I)
+PAYWALL = re.compile(r"Trend\s+Premium|Get\s+full\s+access\s+to\s+Premium\s+coverage|Subscriber.only", re.I)
 UZ_STAT_TITLE = re.compile(r"(Uzbekistan|Узбекистан|O.zbekiston|Ўзбекистон).*(\d[\d.,]*\s*%|\$\s*\d|\d[\d.,]*\s*(M|B|bln|mln|"
                           r"млн|млрд|billion|million|trillion|tons)\b|Jan-|January)|(\d[\d.,]*\s*%|\$\d).*"
                           r"(Uzbekistan|Узбекистан)", re.I)
