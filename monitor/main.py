@@ -40,6 +40,7 @@ MAX_AGE_DAYS = 4          # bundan eski maqolalar yuborilmaydi
 BACKFILL_SINCE = os.environ.get("BACKFILL_SINCE", "").strip()
 BF_SINCE = dt.datetime.fromisoformat(BACKFILL_SINCE).replace(tzinfo=TZ) if BACKFILL_SINCE else None
 CHANNEL_START = "2026-11-24T21:25"
+BF_DIR = os.environ.get("BF_DIR", "bf").strip() or "bf"   # qayta ko'rish natijalari papkasi (data/<BF_DIR>)
 BF_PART = os.environ.get("BF_PART", "").strip()          # sites:0/6 | tg:1/3 | search
 BF_DEADLINE = int(os.environ.get("BF_DEADLINE_SEC", "17400"))   # shu vaqtdan beri topilmalar kanalga ketmoqda
 if BF_SINCE:
@@ -164,11 +165,11 @@ class Run:
         self.found_keys = set()
         self.found_path = DATA / "found.jsonl"
         if BF_SINCE:
-            (DATA / "bf").mkdir(parents=True, exist_ok=True)
-            self.found_path = DATA / "bf" / ((BF_PART or "all").replace(":", "_").replace("/", "of") + ".jsonl")
+            (DATA / BF_DIR).mkdir(parents=True, exist_ok=True)
+            self.found_path = DATA / BF_DIR / ((BF_PART or "all").replace(":", "_").replace("/", "of") + ".jsonl")
         self.recent = []
         lim4 = (NOW - dt.timedelta(days=4)).isoformat()
-        for fname in ["found.jsonl"] + ([] if BF_SINCE else [str(x.relative_to(DATA)) for x in sorted((DATA / "bf").glob("*.jsonl"))] if (DATA / "bf").exists() else []):
+        for fname in ["found.jsonl"] + ([] if BF_SINCE else [str(x.relative_to(DATA)) for x in sorted(DATA.glob("bf*/*.jsonl"))]):
             fp = DATA / fname
             if not fp.exists():
                 continue

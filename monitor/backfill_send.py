@@ -15,7 +15,7 @@ import logging
 from pathlib import Path
 
 from .main import (DATA, CHANNEL_START, LANG_PRIORITY, ARCHIVE_CHAT, problem_reason, channel_text,
-                   h, NOW)
+                   h, NOW, BF_DIR, outlet_tk)
 from . import web
 from . import versions as ver
 from .telegram import Telegram
@@ -34,17 +34,23 @@ def load(p):
     return out
 
 
+def okey(r):
+    return outlet_tk(r.get("outlet") or ver.site_key(r.get("url") or ""), r["tk"])
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s", stream=sys.stdout)
     raw = []
-    for fp in sorted((DATA / "bf").glob("*.jsonl")):
+    for fp in sorted((DATA / BF_DIR).glob("*.jsonl")):
         raw += load(fp)
+    dry = os.environ.get("BF_DRY") == "1"     # faqat ro'yxat, kanalga yuborilmaydi
     # qismlar orasidagi takrorlarni olib tashlash va til/kanal versiyalarini qayta guruhlash
     seen, recs = set(), []
     # to'liq matn bilan topilganlar (sayt, Telegram) Google/Bing nusxasidan ustun
     for r in sorted(raw, key=lambda r: (r.get("layer") in ("Google News", "Bing News"),
                                         r.get("date") or r.get("found_at") or "")):
-        keys = {r["k"]} | set(r.get("xk") or []) | ({r["tk"]} if r.get("tk") else set())
+        # bir xil sarlavha faqat shu nashr ichida takror (boshqa kanal ko'chirgani — alohida chiqish)
+        keys = {r["k"]} | set(r.get("xk") or []) | ({okey(r)} if r.get("tk") else set())
         if keys & seen:
             continue
         seen |= keys
@@ -64,7 +70,7 @@ def main():
             live.add(r.get("k"))
             live.update(r.get("xk") or [])
             if r.get("tk"):
-                live.add(r["tk"])
+                live.add(okey(r))
     # 5000 dan kam obunachili Telegram kanallari yuborilmaydi
     min_subs = 5000
     chans = sorted({r["source"].split("/")[-1] for r in recs if r.get("layer") == "Telegram"})
@@ -83,7 +89,7 @@ def main():
     chosen, review = [], []
     for root, grp in groups.items():
         # kanalga allaqachon ketgan (jonli monitoring yoki oldingi qayta ko'rish) xabarning boshqa versiyasi
-        if any(x["k"] in live or x.get("tk") in live or x["k"] in sent for x in grp):
+        if any(x["k"] in live or (x.get("tk") and okey(x) in live) or x["k"] in sent for x in grp):
             continue
         ok = [x for x in grp if not problem_reason(x) and (x.get("date") or x.get("layer") == "Telegram")]
         if not ok:
@@ -101,8 +107,20 @@ def main():
     for r in sorted(review, key=lambda r: r.get("date") or ""):
         why = problem_reason(r) or "Sanasi aniqlanmadi"
         lines.append(f"- {(r.get('date') or '')[:10]} · {r.get('source')} · [{r.get('title','')[:120]}]({r['url']}) — {why}")
-    (DATA / "backfill_review.md").write_text("\n".join(lines) + "\n", "utf-8")
+    (DATA / (f"{BF_DIR}_review.md" if BF_DIR != "bf" else "backfill_review.md")).write_text("\n".join(lines) + "\n", "utf-8")
 
+    if dry:
+        out = [f"# Qayta ko'rib chiqish ({BF_DIR}): kanalga yuboriladiganlar — {len(chosen)} ta", "",
+               f"Yaratildi: {NOW.strftime('%d.%m.%Y %H:%M')}. Hali yuborilmadi.", ""]
+        for r in chosen:
+            out.append(f"- {(r.get('date') or '')[:16].replace('T', ' ')} · {r.get('layer')} · {r.get('source')} · "
+                       f"{r.get('kind')} · [{(r.get('title') or '')[:110]}]({r['url']})")
+        (DATA / f"{BF_DIR}_royxat.md").write_text("\n".join(out) + "\n", "utf-8")
+        with (DATA / f"{BF_DIR}_royxat.jsonl").open("w", encoding="utf-8") as f:
+            for r in chosen:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        log.info("Sinov rejimi: %d ta ro'yxatga yozildi, yuborilmadi", len(chosen))
+        return
     token = os.environ.get("TG_BOT_TOKEN")
     ch = Telegram(token, ARCHIVE_CHAT)
     n_ok = n_fail = 0
