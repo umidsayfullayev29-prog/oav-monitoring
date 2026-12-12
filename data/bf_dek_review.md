@@ -1,0 +1,48 @@
+# Qayta ko'rib chiqish: tekshirish kerak bo'lgan topilmalar
+
+Yaratildi: 12.12.2026 14:14. Bular kanalga yuborilmadi.
+
+-  · newslineuz.com · [Trade and Consumer Goods](https://newslineuz.com/section/732/) — Sanasi aniqlanmadi
+-  · newslineuz.com · [Real Estate and Construction](https://newslineuz.com/section/733/) — Sanasi aniqlanmadi
+-  · newslineuz.com · [Culture and Society](https://newslineuz.com/section/743/) — Sanasi aniqlanmadi
+-  · uzreport.news · [O‘zbekistonda sug‘urta xizmatlari hajmi bir yilda 74% ga oshdi](https://uzreport.news/insurance/o-zbekistonda-sug-urta-xizmatlari-hajmi-bir-yilda-74-ga-oshdi) — Sanasi aniqlanmadi
+-  · uzreport.news · [O‘zbekiston 11 oyda 1 mlrd dollarlik meva va sabzavotlar eksport qildi](https://uzreport.news/insurance/o-zbekiston-11-oyda-1-mlrd-dollarlik-meva-va-sabzavotlar-eksport-qildi) — Sanasi aniqlanmadi
+-  · taftish.uz · [Gvardiola avtogol urib qo‘ygan Husanov haqida nimalar dedi?](https://taftish.uz/news/--103) — Sanasi aniqlanmadi
+-  · rost24.uz · [Бизнесни рўйхатга олиш солиқ текширувими? Тадбиркор ва ўзини ўзи банд қилганлар учун энг муҳим саволларга очиқ жавоблар](https://rost24.uz/uz/news/2649) — Sanasi aniqlanmadi
+-  · rost24.uz · [Кутубхоначилар ўзларини қисқартиришни талаб қилишмоқда](https://rost24.uz/uz/news/1897) — Sanasi aniqlanmadi
+-  · newscentralasia.net · [January 2023 - News Central Asia (nCa)](https://www.newscentralasia.net/2023/01/) — Sanasi aniqlanmadi
+- 2026-12-01 · t.me/muborak24 · [ҲОКИМ ЁРДАМЧИСИ ТАВСИЯСИ АСОСИДА 100 МЛН СЎМГАЧА ИМТИЁЗЛИ КРЕДИТ ОЛИШ МУМКИН](https://t.me/MUBORAK24/97626) — Qo'mita nomi yo'q, ro'yxatga olish faqat o'tib ketgan eslatma — kanalga kerakmi, tekshiring
+- 2026-12-02 · t.me/podrobno · [Американский миллиардер Уоррен Баффет, один из самых успешных инвесторов в истории, скончался в возрасте 96 лет. Его сос](https://t.me/podrobno/93854) — Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga
+- 2026-12-02 · news.net.uz · [МВФ вновь призвал Узбекистан принять закон о декларировании доходов и имущества госслужащих](https://news.net.uz/ekonomika/mvf-vnov-prizval-uzbekistan-prinyat-zakon-o-deklarirovanii-doxodov-i-imushhestva-gossluzhashhix/) — Qo'mita nomi yo'q, ro'yxatga olish faqat o'tib ketgan eslatma — kanalga kerakmi, tekshiring
+- 2026-12-03 · trend.az · [Permanent-residence arrivals in Uzbekistan rise 86.6% in nine months](https://www.trend.az/casia/uzbekistan/4253424.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-03 · trend.az · [Uzbekistan's meat production rises 2.1% in January-September](https://www.trend.az/casia/uzbekistan/4253469.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-04 · trend.az · [Uzbekistan sets January 2 tender for 15 passenger transport routes](https://www.trend.az/casia/uzbekistan/4253527.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-07 · t.me/repostuz · [АБР выделит $300 млн для укрепления и диверсификации финансового сектора Узбекистана](https://t.me/RepostUZ/90189) — Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga
+- 2026-12-09 · t.me/pressuzb · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/pressuzb/8242) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/u_generalissimus · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/u_generalissimus/30710) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/kontekstuz · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/kontekstuz/8530) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/yuristlar_maslahati · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/yuristlar_maslahati/12570) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/davlatimizda · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/Davlatimizda/8184) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/davletovuz · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади? (](https://t.me/davletovuz/27325) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/jonli_bolta · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади? (](https://t.me/Jonli_Bolta/144451) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/vodiy1uzofficial · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади? (](https://t.me/Vodiy1uzofficial/113500) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/uzbbenelux · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади](https://t.me/uzbbenelux/81491) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/koraxabar · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади? (](https://t.me/koraxabar/108965) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/antikorruz · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/antikorruz/6654) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/jamoat_nazorati · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/JAMOAT_NAZORATI/76401) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · trend.az · [Uzbekistan sets January 8 tender for 12 passenger transport routes](https://www.trend.az/casia/uzbekistan/4255644.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-09 · trend.az · [Kazakhstan's fuel oil exports to Uzbekistan fall 72.6% in nine months](https://www.trend.az/casia/uzbekistan/4255704.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-09 · news.net.uz · [Узбекистан хочет изменить порядок привлечения госдолга. Счётная палата предупредила о рисках](https://news.net.uz/ekonomika/uzbekistan-xochet-izmenit-poryadok-privlecheniya-gosdolga-schyotnaya-palata-predupredila-o-riskax/) — Mavzu davlat qarzi (qo'mitaniki emas), ro'yxatga olish tilga olingan — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/mahalla_hujjati · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/Mahalla_hujjati/4147) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/uzbekistanofficial · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/uzbekistanofficial/124101) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/kar24uz · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/Kar24Uz/57390) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-09 · t.me/uzbekistansadosi · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/UzbekistanSadosi/24052) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-10 · t.me/emaktabuz · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/emaktabuz/13865) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-10 · t.me/buxarabest · [2027 йилда қайси давлат идораси бюджетдан қанча маблағ олади?](https://t.me/Buxarabest/27530) — Qo'mita boshqa idoralar ro'yxati ichida (byudjet va h.k.) — kanalga kerakmi, tekshiring
+- 2026-12-10 · vaqt.uz · [«Biznesni rivojlantirish banki» ATB axborot xizmati yil davomida qilgan ishlari haqida ma’lumot berdi](https://vaqt.uz/uz/news/biznesni-rivojlantirish-banki-atb-axborot-xizmati-yil-davomida-qilgan-ishlari-haqida-malumot-berdi-35948) — Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga
+- 2026-12-10 · trend.az · [ADB raises Uzbekistan's 2026 GDP growth forecast to 8%](https://www.trend.az/casia/uzbekistan/4256188.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-10 · tafs.uz · [Uzbekistan introduces a new financial mechanism for greening cities](https://tafs.uz/en/2026/12/10/uzbekistan-introduces-a-new-financial-mechanism-for-greening-cities) — Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga
+- 2026-12-11 · trend.az · [ING expects Uzbekistan's GDP growth to slow to 6.7% in 2027](https://www.trend.az/casia/uzbekistan/4256368.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-11 · trend.az · [ING projects Uzbekistan's average inflation to rise to 7.2% in 2027](https://www.trend.az/casia/uzbekistan/4256398.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-11 · trend.az · [ING expects Uzbekistan's policy rate to fall to 13% by end-2027](https://www.trend.az/casia/uzbekistan/4256491.html) — Yopiq (pullik) maqola, sarlavhada statistika — matnni ko'rib, tekshiring
+- 2026-12-11 · effect.uz · [The case of former Energy Minister Jurabek Mirzamahmudov has been sent to court](https://effect.uz/en/news/sobiq-energetika-vaziri-jorabek-mirzamahmudov-isi-sudga-osirildi) — Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga
