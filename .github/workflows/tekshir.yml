@@ -51,6 +51,10 @@ jobs:
           TG_YANGI_START: ${{ inputs.mode == 'tg-yangi-skan' && '' || '2026-12-01' }}
       - if: ${{ inputs.mode == 'tg-yangi-format' }}
         run: python tools/tg_unsupported.py
+      - if: ${{ startsWith(inputs.mode, 'gn:') }}
+        run: python tools/gn_hisob.py $(echo ${MODE#gn:} | tr ':' ' ')
+        env:
+          MODE: ${{ inputs.mode }}
       - if: ${{ startsWith(inputs.mode, 'html:') }}
         run: python tools/peek_html.py ${MODE#html:}
         env:
