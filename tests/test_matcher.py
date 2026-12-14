@@ -244,3 +244,12 @@ def test_decree_duty_mention_goes_to_owner():
     # qo'mitaning o'z xabari — kanalga
     t2 = "Milliy statistika qo'mitasi ma'lumotlariga ko'ra, yanvar-noyabrda inflyatsiya 7,1 foizni tashkil etdi."
     assert M.match(t2, title="Inflyatsiya", local=True)[0] == "aniq"
+
+
+def test_foreign_census_ignored():
+    t = ("Demokratlar 2028-yilgi qurultoyni Filadelfiyada o‘tkazadi. Aholini ro‘yxatga olish ma’lumotlariga ko‘ra, "
+         "Pensilvaniya aholisining qariyb 10,9 foizi qora tanlilar. AQSh saylovlarida bu shtat muhim.")
+    assert M.match(t, title="Demokratlar 2028-yilgi qurultoyni Filadelfiyada o‘tkazadi", local=True) is None
+    # O'zbekiston bor — o'zimizniki
+    t2 = "Aholini ro‘yxatga olish ma’lumotlariga ko‘ra, O‘zbekiston aholisi 38 million kishi. AQSh bilan solishtirganda yosh."
+    assert M.match(t2, title="Aholi soni", local=True)[0] == "aniq"

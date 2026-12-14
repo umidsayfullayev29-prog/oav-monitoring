@@ -330,6 +330,12 @@ class Matcher:
             a, b = self._sentence(t, found[1].start(), found[1].end(), 120)
             if not self.has_marker(t[a:b]):
                 found = ("shubhali", found[1], WHY_TITLE_FOREIGN)
+        if found and CENSUS_ANY.search(found[1].re.pattern) and self.foreign \
+                and not self.has_marker(t) and not (nt and self.has_marker(nt)) \
+                and self.foreign.search(t) \
+                and not any(p.search(t) for p in self.strong + self.context if not CENSUS_ANY.search(p.pattern)):
+            # Boshqa davlatning aholini ro'yxatga olishi (AQSh, Rossiya...): O'zbekiston va qo'mita tilga olinmagan
+            return None
         if found and found[0] == "aniq" and CENSUS_ANY.search(found[1].re.pattern) \
                 and not self._census_main(t, nt, found[1]):
             # Qo'mita nomi yo'q, faqat ro'yxatga olish tilga olingan va u ma'lumot manbai sifatida emas
