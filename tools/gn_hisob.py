@@ -32,7 +32,7 @@ while d < B:
             key = (host, re.sub(r"\W+", "", t.lower())[:60])
             if date and A.isoformat() <= date < B.isoformat():
                 items[key] = {"host": host, "title": t, "date": date}
-        time.sleep(1.2)
+        time.sleep(3)
     d = e
 out = sorted(items.values(), key=lambda x: x["date"])
 (ROOT / "data/gn_hisob.json").write_text(json.dumps(out, ensure_ascii=False, indent=0), "utf-8")
