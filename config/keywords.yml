@@ -153,6 +153,18 @@ uzbekistan_markers:
 # Boshqa davlatlar nomlari: ibora yonida shular bo'lsa (va O'zbekiston bo'lmasa),
 # bu boshqa davlat statistika idorasi deb hisoblanadi. So'z boshidan qidiriladi.
 foreign_markers:
+  # ozarbayjoncha (icma.az va b.): "Dövlət Statistika Komitəsi" — Ozarbayjon qo'mitasi
+  - 'dövlət'
+  - 'azərbaycan'
+  - 'azerbaycan'
+  - 'azerbaijan'
+  - 'азербайджан'
+  - 'ozarbayjon'
+  - 'озарбайжон'
+  - 'ermənistan'
+  - 'armenia'
+  - 'армени'
+  - 'gürcüstan'
   - 'tojikiston'
   - 'тожикистон'
   - 'таджик'
