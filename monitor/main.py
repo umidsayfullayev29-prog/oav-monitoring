@@ -1289,7 +1289,8 @@ class Run:
                     r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if (r.get("found_at") or "").startswith(today):
+                # boshqa til versiyalari (alt_of) alohida chiqish emas — sanalmaydi
+                if (r.get("found_at") or "").startswith(today) and not r.get("alt_of"):
                     day_recs.append(r)
         day0 = now.replace(hour=0, minute=0, second=0, microsecond=0)
         have = {(r.get("url") or "").lower().rstrip("/") for r in day_recs}
