@@ -1,6 +1,6 @@
 # Qayta ko'rib chiqish: tekshirish kerak bo'lgan topilmalar
 
-Yaratildi: 29.12.2026 13:56. Bular kanalga yuborilmadi.
+Yaratildi: 29.12.2026 15:54. Bular kanalga yuborilmadi.
 
 -  · uzreport.news · [O‘zbekistonda sug‘urta xizmatlari hajmi bir yilda 74% ga oshdi](https://uzreport.news/insurance/o-zbekistonda-sug-urta-xizmatlari-hajmi-bir-yilda-74-ga-oshdi) — Sanasi aniqlanmadi
 -  · uzreport.news · [O‘zbekiston 11 oyda 1 mlrd dollarlik meva va sabzavotlar eksport qildi](https://uzreport.news/insurance/o-zbekiston-11-oyda-1-mlrd-dollarlik-meva-va-sabzavotlar-eksport-qildi) — Sanasi aniqlanmadi
