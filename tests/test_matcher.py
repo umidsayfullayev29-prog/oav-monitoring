@@ -253,3 +253,10 @@ def test_foreign_census_ignored():
     # O'zbekiston bor — o'zimizniki
     t2 = "Aholini ro‘yxatga olish ma’lumotlariga ko‘ra, O‘zbekiston aholisi 38 million kishi. AQSh bilan solishtirganda yosh."
     assert M.match(t2, title="Aholi soni", local=True)[0] == "aniq"
+
+
+def test_msq_abbreviation():
+    assert M.match("МСҚга кўра, январь–ноябрь ойларида қурилиш ишлари бажарилди.", title="", local=True)[0] == "aniq"
+    assert M.match("MSQning ma'lumotlariga ko'ra inflyatsiya pasaydi.", title="", local=True)[0] == "aniq"
+    assert M.match("The MSQ questionnaire was used in the study.", title="", local=True) is None
+    assert M.match("По данным МСК 12:00 по Москве", title="", local=True) is None

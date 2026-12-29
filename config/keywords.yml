@@ -20,6 +20,7 @@ strong:
   - 'statistika agentlig'
   - 'statqomita'
   - 'davstatqomita'
+  - '\bmsq(ga|ning|da|dan|ni)\b'   # MSQ qisqartmasi qo'shimcha bilan (MSQga, MSQning)
   - 'statistika bolim'
   # --- o'zbekcha (kirill)
   - 'миллий статистика қўмита'
@@ -27,6 +28,7 @@ strong:
   - 'статистика агентлиг'
   - 'статқўмита'
   - 'давстатқўмита'
+  - '\bмсқ'   # МСҚ — Миллий статистика қўмитаси қисқартмаси (МСҚга, МСҚнинг)
   # --- ruscha
   - 'нацкомстат'
   - 'национальн\w* комитет\w* (республики узбекистан )?по статистике'
@@ -57,6 +59,8 @@ strong:
   - 'аҳоли рўйхати'
 
 context:
+  # MSQ (qo'shimchasiz) — inglizcha matnlarda boshqa ma'noda ham uchraydi, shuning uchun O'zbekiston nomi bilan
+  - '\bmsq\b'
   # --- ro'yxatga olishlar boshqa tillarda (yonida O'zbekiston bo'lishi kerak:
   #     Rossiya, Qozog'iston va boshqa davlatlarda ham perepis bo'ladi)
   - 'перепис\w* населени'
