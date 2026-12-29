@@ -208,8 +208,8 @@ def test_doubt_reason_text():
     m2 = M.match(t2, title="Ипотека бозори кенгаяди", local=True)
     assert m2[0] == "shubhali" and m2[0].why == WHY_CENSUS
     t3 = "O'zbekiston Open Data Inventory reytingida 2026 yilda pasaydi. Ochiq ma'lumotlar portali yangilanmagan."
-    m3 = M.match(t3, title="Ochiq ma'lumotlar reytingi", local=True)
-    assert m3 and m3[0] == "shubhali" and m3[0].why == WHY_OPEN
+    # Ochiq ma'lumotlar kuzatuvi 2026-12-29 da to'xtatilgan — endi olinmaydi
+    assert M.match(t3, title="Ochiq ma'lumotlar reytingi", local=True) is None
     # O'zbekiston yo'q — olinmaydi
     assert M.match("Kazakhstan open data portal updated.", title="Open data", local=True) is None
 
@@ -227,8 +227,8 @@ def test_open_data_generic_phrase_ignored():
     t = "Ўзбекистонда энергетика ислоҳоти ҳақида очиқ маълумот кўзга ташланмади. Метан заправкалар ёпилди."
     assert M.match(t, title="Энергетика", local=True) is None
     t2 = "Ўзбекистон очиқ маълумотлар рейтингида 30 поғона пастлади."
-    m = M.match(t2, title="Рейтинг", local=True)
-    assert m and m[0] == "shubhali"
+    # kuzatuv to'xtatilgan — endi olinmaydi
+    assert M.match(t2, title="Рейтинг", local=True) is None
 
 
 def test_decree_duty_mention_goes_to_owner():

@@ -35,6 +35,8 @@ DECREE = re.compile(r"qaror|қарор|farmon|фармон|loyiha|лойиҳа|n
 WHY_OPEN = "Ochiq ma'lumotlar (vaqtincha kuzatuv) — faqat sizga"
 
 # Vaqtincha kuzatuv: O'zbekiston ochiq ma'lumotlar reytingi (faqat egasiga, kanalga emas)
+# 2026-12-29: egasi so'rovi bilan to'xtatildi (qayta yoqish: True)
+OPEN_DATA_ON = False
 OPEN_DATA = re.compile(
     r"open\s*data|opendata|data\.egov\.uz|\bodin\b|открытост\w*\s+данн|ochiq\s+ma.?lumotlar\s+(portal|reyting|indeks)"
     r"|(ochiq\s+ma.?lumot|очиқ\s+маълумот|открыт\w*\s+данн)\w*.{0,60}(reyting|рейтинг|indeks|индекс|portal|портал)"
@@ -347,7 +349,7 @@ class Matcher:
         if found and found[0] == "aniq" and self._agency_list(t, found[1].start(), found[1].end()):
             # Qo'mita boshqa idoralar ro'yxati ichida (byudjet taqsimoti va h.k.) — egasi hal qiladi
             found = ("shubhali", found[1], WHY_AGENCY)
-        if not found:
+        if OPEN_DATA_ON and not found:
             mo = OPEN_DATA.search(t)
             if mo and self.has_marker(t):
                 found = ("shubhali", mo, WHY_OPEN)
